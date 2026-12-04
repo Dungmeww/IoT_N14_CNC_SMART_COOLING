@@ -1,0 +1,70 @@
+{
+  "started": "2026-11-30T17:45:22.4675794+00:00",
+  "status": "BUILD_PASS_RUNTIME_NOT_TESTED",
+  "cli": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\arduino-cli-1.3.1\\arduino-cli.exe",
+  "cli_version": "1.3.1",
+  "core": "esp32:esp32@3.0.7",
+  "fqbn": "esp32:esp32:esp32doit-devkit-v1",
+  "libraries": [
+    {
+      "name": "ArduinoJson",
+      "version": "7.3.1",
+      "path": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\arduino-user\\libraries\\ArduinoJson"
+    },
+    {
+      "name": "DallasTemperature",
+      "version": "4.0.4",
+      "path": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\arduino-user\\libraries\\DallasTemperature"
+    },
+    {
+      "name": "PubSubClient",
+      "version": "2.8",
+      "path": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\arduino-user\\libraries\\PubSubClient"
+    },
+    {
+      "name": "OneWire",
+      "version": "2.3.8",
+      "path": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\arduino-user\\libraries\\OneWire"
+    }
+  ],
+  "source_directory": "C:\\IoT-CNC\\wokwi-cooling\\firmware",
+  "source_sha256": {
+    "diagram.json": "0306977e3c3c88a711ab610df42aa9e76a27dc3ea3fb9e7337e85d365615c04d",
+    "libraries.txt": "6f70cdcd06ffea159719295bb54264d1059604534945a7cc658b1b6e4caccd8f",
+    "sketch.ino": "01c267abe0234f6f24a95326def4072e32d5d165b1a35c685ad3387469f73e91",
+    "thermal-model.h": "8e0f19912c1c5b4f49cf2cce561c46787923e5390dcb3b698a321084750dcd5a"
+  },
+  "staged_source": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\firmware-builds\\20261130T174522363Z-553d32a8\\sketch",
+  "build_directory": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\firmware-builds\\20261130T174522363Z-553d32a8\\build",
+  "compile_log": "C:\\IoT-CNC\\wokwi-cooling\\evidence\\firmware-build\\20261130T174522363Z-553d32a8\\compile.log",
+  "runtime_tested": false,
+  "compile_exit_code": 0,
+  "artifacts": [
+    {
+      "path": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\firmware-builds\\20261130T174522363Z-553d32a8\\build\\sketch.ino.bin",
+      "bytes": 954752,
+      "sha256": "23c17073ac96272bc02b3f3f7badc241328a0c67835ac32eab219c6d48096d95"
+    },
+    {
+      "path": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\firmware-builds\\20261130T174522363Z-553d32a8\\build\\sketch.ino.bootloader.bin",
+      "bytes": 23376,
+      "sha256": "9eb43cfb1b67ddbe775915256b15fb4d1f1bc4a57f72f9f2f47de23118a06a28"
+    },
+    {
+      "path": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\firmware-builds\\20261130T174522363Z-553d32a8\\build\\sketch.ino.elf",
+      "bytes": 11967648,
+      "sha256": "2f94b9a91ba5dcc57b98b9e6b26dcc96c7da52f4f171fbecc5237a62aaf81756"
+    },
+    {
+      "path": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\firmware-builds\\20261130T174522363Z-553d32a8\\build\\sketch.ino.merged.bin",
+      "bytes": 4194304,
+      "sha256": "c430aff3706de8577cdfbb339c37b448483ecc17f23a3923da61e2ffcfcfad80"
+    },
+    {
+      "path": "C:\\IoT-CNC\\wokwi-cooling\\.tools\\firmware-builds\\20261130T174522363Z-553d32a8\\build\\sketch.ino.partitions.bin",
+      "bytes": 3072,
+      "sha256": "148b959cbff1c38aa8e1d5c0ba9d612c54997b945e56a63f41223eef650653a1"
+    }
+  ],
+  "finished": "2026-11-30T17:46:43.9194568+00:00"
+}

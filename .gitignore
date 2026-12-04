@@ -1,0 +1,91 @@
+# Installed dependencies, caches and machine-specific runtime (keep on disk).
+node_modules/
+.npm-cache/
+runtime/
+logs/
+.test-runtime-*/
+.cloud-session/
+.tools/
+.pio/
+__pycache__/
+*.pyc
+/smart-cooling/dist/
+/smart-cooling/test-results/
+/wokwi-page.html
+
+# Real credentials and private browser/Node-RED state, including backups.
+.env
+.env.*
+!.env.example
+*.dpapi
+*.dpapi.*
+mqtt_private.h
+mqtt_private.h.*
+secrets.h
+flows_cred.json*
+.flows_cred.json*
+.config.runtime.json*
+node-red-key.dpapi*
+passwords
+passwords.*
+passwd
+*.key
+*.pem
+*.pfx
+*.p12
+storage-state*.json
+Cookies
+Cookies-journal
+Login Data
+Login Data-journal
+Local State
+
+# Private logs, captured traffic and generated build/installer files.
+*.log
+*.jsonl
+*.pml
+*.pmc
+*.elf
+*.bin
+*.exe
+*.dll
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.tmp
+*.bak
+*.old
+*.lock
+!package-lock.json
+
+# Snapshots and authoring/review work are local records, not runtime source.
+/backups/
+/wokwi-cooling/backups/
+/BAN_CHINH/
+/.backup-work/
+/.transfer-work/
+/.cleanup-quarantine/
+/docs/report-work/
+/docs/slide-work/
+/docs/cleanup-review/
+/docs/reports/
+/docs/CNC_REPORT_PROGRESS.md
+/docs/cooling-progress.md
+/wokwi-cooling/cloud-final.json
+/TEST_RESULTS.json
+/THERMAL_TEST.csv
+
+# Evidence is private by default; retain only the reviewed HiveMQ build pin.
+# This does not remove any evidence, local build or private Local profile.
+/evidence/
+/wokwi-cooling/evidence/*
+!/wokwi-cooling/evidence/firmware-build/
+/wokwi-cooling/evidence/firmware-build/*
+!/wokwi-cooling/evidence/firmware-build/latest.json
+!/wokwi-cooling/evidence/firmware-build/20261130T174522363Z-553d32a8/
+/wokwi-cooling/evidence/firmware-build/20261130T174522363Z-553d32a8/*
+!/wokwi-cooling/evidence/firmware-build/20261130T174522363Z-553d32a8/manifest.json
+
+# Local non-secret profiles, firmware source and lockfiles remain eligible.
+# Ignored paths are not deleted. Review the candidate list before staging.

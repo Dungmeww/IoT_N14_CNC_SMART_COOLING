@@ -1,0 +1,423 @@
+[
+  {
+    "id": "sim_n14_cnc_week56",
+    "type": "tab",
+    "label": "CNC · SIMULATION MODE",
+    "disabled": false,
+    "info": "Laptop simulation; independent of week 3 / week 6. No hardware measurements."
+  },
+  {
+    "id": "sim_n14_broker",
+    "type": "mqtt-broker",
+    "name": "Smart Cooling MQTT · SIMULATION",
+    "broker": "127.0.0.1",
+    "port": "1884",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "30",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "closeTopic": "",
+    "willTopic": ""
+  },
+  {
+    "id": "sim_n14_ui",
+    "type": "ui-base",
+    "name": "N14 CNC",
+    "path": "/dashboard",
+    "appIcon": "",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-control",
+      "ui-notification"
+    ],
+    "showPathInSidebar": false,
+    "navigationStyle": "none",
+    "titleBarStyle": "default",
+    "showReconnectNotification": true,
+    "notificationDisplayTime": 1,
+    "allowInstall": false
+  },
+  {
+    "id": "sim_n14_theme",
+    "type": "ui-theme",
+    "name": "CNC light",
+    "colors": {
+      "surface": "#ffffff",
+      "primary": "#168889",
+      "bgPage": "#edf3f7",
+      "groupBg": "#ffffff",
+      "groupOutline": "#d9e4eb"
+    },
+    "sizes": {
+      "density": "default",
+      "pagePadding": "16px",
+      "groupGap": "16px",
+      "groupBorderRadius": "16px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "sim_n14_page",
+    "type": "ui-page",
+    "name": "CNC Monitor",
+    "ui": "sim_n14_ui",
+    "path": "/cnc",
+    "icon": "precision_manufacturing",
+    "layout": "grid",
+    "theme": "sim_n14_theme",
+    "order": 1,
+    "visible": true,
+    "disabled": false,
+    "breakpoints": [
+      {
+        "name": "Default",
+        "px": 0,
+        "cols": 3
+      },
+      {
+        "name": "Tablet",
+        "px": 576,
+        "cols": 6
+      },
+      {
+        "name": "Desktop",
+        "px": 1024,
+        "cols": 12
+      }
+    ]
+  },
+  {
+    "id": "sim_n14_group",
+    "type": "ui-group",
+    "name": "Giám sát máy CNC",
+    "page": "sim_n14_page",
+    "width": "12",
+    "height": "1",
+    "order": 1,
+    "showTitle": false,
+    "visible": true,
+    "disabled": false,
+    "groupType": "default"
+  },
+  {
+    "id": "sim_n14_engine",
+    "type": "function",
+    "z": "sim_n14_cnc_week56",
+    "name": "Validate · freshness · alarm latch · ACK",
+    "x": 570,
+    "y": 200,
+    "wires": [
+      [
+        "sim_n14_dashboard"
+      ],
+      [
+        "sim_n14_out"
+      ],
+      [
+        "sim_n14_log"
+      ]
+    ],
+    "func": "// Embedded verbatim in a Node-RED Function node by scripts/build.js.\nconst ROOT = \"cnc/local-smart-cooling-sim\";\nconst DEVICE = 'smart-cooling-sim';\nconst STALE_MS = 5000, ACK_MS = 8000;\nconst now = Date.now();\nlet s = context.get('cncState');\nif (!s) s = { broker: false, status: null, sample: null, lastRx: null,\n    lastValid: null, trusted: false, boot: null, seq: -1, oldBoots: [],\n    latch: flow.get('cncAlarmLatch') === true, pending: {}, commands: [], history: [], connection: '' };\nconst outgoing = [], records = [];\nfunction record(kind, detail, extra = {}) {\n    const item = { time: new Date(now).toISOString(), kind, detail, ...extra };\n    s.history.unshift(item); s.history = s.history.slice(0, 150);\n    records.push({ payload: JSON.stringify(item) });\n}\nfunction fresh() { return s.broker && s.status !== false && s.trusted && s.lastValid !== null && now - s.lastValid < STALE_MS; }\nfunction send(action, source) {\n    if (!fresh()) { record('blocked', 'Không gửi lệnh: chưa có telemetry mới hoặc broker mất kết nối', { action, source }); return; }\n    const id = crypto.randomUUID();\n    const payload = action === 'BOOST' ? { id, device_id: DEVICE, command: 'BOOST', duration: 10 } : { id, device_id: DEVICE, mode: 'AUTO' };\n    const topic = ROOT + (action === 'BOOST' ? '/cmd/boost' : '/cmd/mode');\n    const c = { id, action, source, status: 'WAITING', sentAt: now, deadline: now + ACK_MS, boot: s.boot };\n    s.pending[id] = c; s.commands.unshift(c);\n    // Keep pending entries until timeout, and the latest 100 completed commands.\n    s.commands = s.commands.filter((v, i) => i < 100 || v.status === 'WAITING');\n    record('command', 'Đang chờ ACK', { id, action, source, topic, payload, retain: false });\n    outgoing.push({ topic, payload: JSON.stringify(payload), qos: '1', retain: false });\n}\nfunction decode(payload) {\n    if (Buffer.isBuffer(payload)) payload = payload.toString('utf8');\n    if (typeof payload === 'string') {\n        if (payload.length > 8192) throw Error('Payload quá lớn');\n        payload = JSON.parse(payload);\n    }\n    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw Error('Cần JSON object');\n    if (payload.device_id !== DEVICE) throw Error('Sai device_id');\n    return payload;\n}\nfunction number(v, lo, hi) { return typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi; }\n// Timeout is evaluated before ACK, so an ACK arriving after deadline remains late.\nfor (const c of Object.values(s.pending)) {\n    if (now >= c.deadline) { c.status = 'TIMEOUT'; delete s.pending[c.id]; record('timeout', 'Hết thời gian chờ ACK; không tự gửi lại', { id: c.id, action: c.action }); }\n}\nif (msg.kind === 'broker') {\n    const connected = msg.status && msg.status.fill === 'green';\n    if (s.broker !== connected) {\n        s.broker = connected; s.trusted = false; s.status = null;\n        record('broker', connected ? 'MQTT đã kết nối; chờ telemetry mới' : 'MQTT mất kết nối');\n    }\n} else if (msg.kind === 'manual') {\n    if (msg.payload === 'BOOST' || msg.payload === 'AUTO') send(msg.payload, 'dashboard');\n    else record('invalid_command', 'Chỉ chấp nhận BOOST hoặc AUTO');\n} else if (msg.topic === ROOT + '/telemetry') {\n    s.lastRx = now;\n    try {\n        if (msg.retain === true) throw Error('Bỏ telemetry retained: không chứng minh thiết bị đang hoạt động');\n        const d = decode(msg.payload);\n        if (d.source !== 'SIMULATION') throw Error('Cần nguồn SIMULATION');\n        if (d.schema !== 1 || typeof d.boot_id !== 'string' || !d.boot_id || d.boot_id.length > 64 ||\n            !Number.isSafeInteger(d.seq) || d.seq < 0 || !number(d.uptime_ms, 0, 4294967295) ||\n            typeof d.sensor_ok !== 'boolean' || !number(d.pwm, 0, 100) || !Number.isInteger(d.pwm_raw) || !number(d.pwm_raw, 0, 255) ||\n            !['AUTO', 'BOOST'].includes(d.mode) || !['AUTO', 'BOOST', 'OVERHEAT', 'SENSOR_FAULT'].includes(d.state)) throw Error('Schema telemetry không hợp lệ');\n        if (d.sensor_ok && (!number(d.temperature, -55, 125) || !number(d.filtered, -55, 125))) throw Error('Nhiệt độ không hợp lệ');\n        if (!d.sensor_ok && (d.temperature !== null || d.filtered !== null)) throw Error('sensor_ok=false cần nhiệt độ null');\n        if (d.boot_id === s.boot && d.seq <= s.seq) throw Error('Bản tin trùng hoặc seq cũ');\n        if (s.oldBoots.includes(d.boot_id)) throw Error('Bản tin từ boot cũ');\n        if (s.boot !== d.boot_id) {\n            if (s.boot) s.oldBoots = [...s.oldBoots, s.boot].slice(-32);\n            s.boot = d.boot_id; s.seq = -1;\n            record('device_boot', 'Nhận phiên khởi động thiết bị', { boot_id: d.boot_id });\n        }\n        const previous = s.sample;\n        s.seq = d.seq; s.sample = d; s.lastValid = now; s.trusted = true; s.status = true;\n        if (!previous || previous.sensor_ok !== d.sensor_ok) record('sensor', d.sensor_ok ? 'Cảm biến hợp lệ' : 'Lỗi cảm biến; không dùng nhiệt độ cho rule');\n        if (d.sensor_ok && d.temperature <= 57 && s.latch) {\n            s.latch = false; flow.set('cncAlarmLatch', false); record('rearm', 'Nhiệt <=57°C: cho phép cảnh báo lại');\n        }\n        if (d.sensor_ok && d.temperature >= 60 && !s.latch && fresh()) {\n            s.latch = true; flow.set('cncAlarmLatch', true);\n            record('alarm', 'Nhiệt >=60°C: chốt cảnh báo, yêu cầu BOOST 10 giây', { temperature: d.temperature });\n            send('BOOST', 'rule>=60');\n        }\n    } catch (err) {\n        // An invalid/replayed frame never refreshes the last valid receive time.\n        s.trusted = false; record('invalid_telemetry', err.message);\n    }\n} else if (msg.topic === ROOT + '/status') {\n    try {\n        const d = decode(msg.payload);\n        if (typeof d.online !== 'boolean') throw Error('online cần boolean');\n        s.status = d.online;\n        if (!d.online) s.trusted = false;\n        record('status', d.online ? 'Status online (vẫn cần telemetry mới)' : 'Thiết bị báo offline', { retained: msg.retain === true });\n    } catch (err) { record('invalid_status', err.message); }\n} else if (msg.topic === ROOT + '/ack') {\n    try {\n        if (msg.retain === true) throw Error('Bỏ ACK retained');\n        const d = decode(msg.payload);\n        if (typeof d.id !== 'string' || !d.id || d.id.length > 64 || typeof d.accepted !== 'boolean' || typeof d.duplicate !== 'boolean') throw Error('Schema ACK không hợp lệ');\n        const c = s.commands.find(v => v.id === d.id);\n        if (!c) record('unmatched_ack', 'ACK không thuộc lệnh đã gửi', { ack: d });\n        else if (d.boot_id !== c.boot) record('invalid_ack', 'ACK sai boot_id', { id: d.id, ack: d });\n        else if (c.status === 'TIMEOUT') { c.lateAck = d; record('late_ack', 'ACK đến sau timeout', { id: d.id, ack: d }); }\n        else {\n            c.status = d.duplicate ? 'DUPLICATE' : d.accepted ? 'ACCEPTED' : 'REJECTED'; c.ack = d; c.ackAt = now;\n            delete s.pending[d.id]; record('ack', c.status, { id: d.id, ack: d });\n        }\n    } catch (err) { record('invalid_ack', err.message); }\n} else if (msg.kind === 'error') record('runtime_error', msg.error?.message || String(msg.payload || 'Lỗi Node-RED'));\n\nconst online = fresh();\nconst connection = !s.broker ? 'BROKER_OFFLINE' : online ? 'ONLINE' : s.status === false ? 'DEVICE_OFFLINE' : s.lastValid === null ? 'WAITING_DATA' : !s.trusted && now - s.lastValid < STALE_MS ? 'INVALID_DATA' : 'STALE';\nif (connection !== s.connection) { record('connection', connection); s.connection = connection; }\ns.chart = s.chart || [];\nif (online && s.chart.length && s.chart[s.chart.length-1].boot !== s.boot) s.chart=[];\nif (online && (!s.chart.length || s.chart[s.chart.length-1].seq !== s.seq || s.chart[s.chart.length-1].boot !== s.boot)) {\n  s.chart.push({at:now,temperature:s.sample.temperature,pwm:s.sample.pwm,state:s.sample.state,seq:s.seq,boot:s.boot});\n  s.chart = s.chart.slice(-360);\n}\nconst view = { source:'SIMULATION', chart:s.chart, boost_remaining_ms:online?s.sample.boost_remaining_ms:0, device_id: DEVICE, online, broker: s.broker, connection, stale_ms: STALE_MS,\n    temperature: online && s.sample.sensor_ok ? s.sample.temperature : null,\n    filtered: online && s.sample.sensor_ok ? s.sample.filtered : null,\n    pwm: online ? s.sample.pwm : null, pwm_raw: online ? s.sample.pwm_raw : null,\n    mode: online ? s.sample.mode : '—', state: online ? s.sample.state : '—',\n    sensor: online ? (s.sample.sensor_ok ? 'OK' : 'FAULT') : 'UNKNOWN',\n    last_received: s.lastRx === null ? null : new Date(s.lastRx).toISOString(),\n    last_valid: s.lastValid === null ? null : new Date(s.lastValid).toISOString(),\n    age_ms: s.lastValid === null ? null : now - s.lastValid,\n    alarm_latched: s.latch, commands: s.commands.slice(0, 25), history: s.history };\ncontext.set('cncState', s);\nreturn [{ payload: view }, outgoing.length ? outgoing : null, records.length ? records : null];\n",
+    "outputs": 3,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "context.set('cncState', null);",
+    "finalize": "",
+    "libs": [
+      {
+        "var": "crypto",
+        "module": "crypto"
+      }
+    ]
+  },
+  {
+    "id": "sim_n14_dashboard",
+    "type": "ui-template",
+    "z": "sim_n14_cnc_week56",
+    "name": "CNC dashboard + BOOST/AUTO",
+    "x": 940,
+    "y": 100,
+    "wires": [
+      [
+        "sim_n14_manual"
+      ]
+    ],
+    "group": "sim_n14_group",
+    "page": "",
+    "ui": "",
+    "order": 1,
+    "width": "12",
+    "height": "0",
+    "head": "",
+    "format": "<template>\n  <main class=\"sc\" v-if=\"msg && msg.payload\">\n    <header><div><small class=\"eyebrow\">N14 / INDUSTRIAL IOT LAB</small><h1>CNC <span>Smart Cooling</span></h1><p>Giám sát & điều khiển nhiệt qua MQTT · Demo trên laptop</p></div><div class=\"health\"><i :class=\"{on:live}\"></i>{{live?'HỆ THỐNG ONLINE':statusText}}</div></header>\n    <div class=\"sim-banner\"><b>SIMULATION MODE</b><span>DỮ LIỆU GIẢ LẬP · ESP32, DS18B20 & quạt được mô phỏng bằng Node.js</span></div>\n    <div v-if=\"!live\" class=\"alert\" role=\"alert\">Mất dữ liệu mới. Giá trị hiện tại được ẩn; chờ kết nối MQTT và telemetry khôi phục.</div>\n    <div v-if=\"live && v.state==='OVERHEAT'\" class=\"alert\" role=\"alert\">QUÁ NHIỆT ≥60°C · Quạt 100%; chờ nhiệt độ ≤57°C để phục hồi.</div>\n    <div v-if=\"live && v.sensor==='FAULT'\" class=\"alert\" role=\"alert\">SENSOR_FAULT · Cảm biến mô phỏng lỗi / ngoài dải; PWM bảo vệ 255. Nhiệt độ không hợp lệ được ẩn.</div>\n    <section class=\"metrics\">\n      <article><small>NHIỆT ĐỘ MÔ PHỎNG</small><div class=\"temperature\" data-testid=\"temperature\">{{live && v.temperature!==null?v.temperature.toFixed(1):'—'}}<em>°C</em></div><div class=\"thermo\"><i :style=\"{width:live&&v.temperature!==null?Math.max(0,Math.min(100,v.temperature/80*100))+'%':'0%'}\"></i></div><p>DS18B20 ảo <b data-testid=\"sensor\">{{live?v.sensor:'UNKNOWN'}}</b></p></article>\n      <article class=\"fan-card\"><div><small>QUẠT PWM 8-BIT</small><div class=\"temperature\" data-testid=\"pwm\">{{live?v.pwm.toFixed(1):'—'}}<em>%</em></div><p>PWM raw <b data-testid=\"pwm-raw\">{{live?v.pwm_raw:'—'}}</b> / 255</p></div><svg data-testid=\"fan\" class=\"fan\" :style=\"fanStyle\" viewBox=\"0 0 100 100\" aria-label=\"Quạt ảo; tốc độ hoạt ảnh theo PWM\"><g fill=\"currentColor\"><path d=\"M50 48C19 43 23 9 43 13C60 16 44 35 50 48Z\"/><path d=\"M52 50C57 19 91 23 87 43C84 60 65 44 52 50Z\"/><path d=\"M50 52C81 57 77 91 57 87C40 84 56 65 50 52Z\"/><path d=\"M48 50C43 81 9 77 13 57C16 40 35 56 48 50Z\"/><circle cx=\"50\" cy=\"50\" r=\"10\"/></g></svg></article>\n      <article><small>ĐIỀU KHIỂN TỰ ĐỘNG</small><div class=\"state\" :class=\"live?v.state:''\" data-testid=\"state\">{{live?v.state:'—'}}</div><p>Chế độ {{live?v.mode:'—'}} <span v-if=\"live && v.boost_remaining_ms>0\">· BOOST còn {{Math.ceil(v.boost_remaining_ms/1000)}}s</span></p><p>MQTT <b>{{v.broker?'Đã kết nối':'Mất kết nối'}}</b></p></article>\n    </section>\n    <section class=\"control\"><div><h2>Công suất làm mát</h2><p>BOOST 10 giây · Nhiệt độ tiếp tục thay đổi theo cân bằng nhiệt</p></div><div class=\"actions\"><v-btn data-testid=\"boost\" color=\"#ec6b32\" :disabled=\"!live\" @click=\"send({payload:'BOOST'})\">⚡ BOOST 10 giây</v-btn><v-btn data-testid=\"auto\" variant=\"outlined\" :disabled=\"!live\" @click=\"send({payload:'AUTO'})\">Về AUTO / tắt BOOST</v-btn></div></section>\n    <section class=\"charts\"><article v-for=\"kind in ['temperature','pwm']\" :key=\"kind\"><div class=\"chart-title\"><h2>{{kind==='temperature'?'Diễn biến nhiệt độ':'Công suất PWM'}}</h2><small>{{kind==='temperature'?'°C':'%'}} · {{v.chart?.length||0}} mẫu</small></div><svg class=\"plot\" viewBox=\"0 0 600 190\" role=\"img\" :aria-label=\"kind==='temperature'?'Biểu đồ nhiệt độ theo thời gian':'Biểu đồ PWM theo thời gian'\" :data-testid=\"'chart-'+kind\"><g v-for=\"n in [0,1,2,3,4]\" :key=\"n\"><line x1=\"44\" :y1=\"20+n*32\" x2=\"584\" :y2=\"20+n*32\" stroke=\"#e0e8ed\"/><text x=\"36\" :y=\"24+n*32\" text-anchor=\"end\">{{tick(kind,n)}}</text></g><rect v-for=\"(b,i) in bands\" :key=\"'band'+i\" :x=\"b.x\" y=\"20\" :width=\"b.width\" height=\"128\" fill=\"#fff0df\"/><path :d=\"line(kind)\" fill=\"none\" :stroke=\"kind==='temperature'?'#0c9192':'#ec6b32'\" stroke-width=\"2.7\"/><text x=\"44\" y=\"177\">{{time(v.chart?.[0]?.at)}}</text><text x=\"584\" y=\"177\" text-anchor=\"end\">{{time(v.chart?.[v.chart.length-1]?.at)}}</text></svg><p class=\"legend\"><i :class=\"kind\"></i>{{kind==='temperature'?'Nhiệt độ mô hình nhiệt':'PWM nhận từ telemetry'}} <span>▧ Vùng BOOST</span></p></article></section>\n    <section class=\"settings\"><div><h2>Phòng thí nghiệm nhiệt</h2><p>C·dT/dt = Q − (k₀ + kfan·PWM/255)·(T − Tmôi trường)</p><p>BOOST không bảo đảm giảm nhiệt khi nguồn sinh nhiệt vượt khả năng làm mát.</p></div><div class=\"fields\"><label>Môi trường (°C)<input data-testid=\"ambient\" type=\"number\" min=\"-20\" max=\"60\" v-model.number=\"ambient\"/></label><label>Nguồn nhiệt (W)<input data-testid=\"heat\" type=\"number\" min=\"0\" max=\"1000\" v-model.number=\"heat\"/></label><label>Tốc độ mô hình (×)<input data-testid=\"speed\" type=\"number\" min=\"0.1\" max=\"20\" step=\"0.1\" v-model.number=\"speed\"/></label><v-btn data-testid=\"apply\" :disabled=\"!live || !validSettings\" variant=\"outlined\" @click=\"apply\">Áp dụng</v-btn></div><div class=\"actions\"><v-btn data-testid=\"fault\" :disabled=\"!live\" variant=\"outlined\" @click=\"fault=!fault;send({payload:{type:'SIM_CONFIG',settings:{sensorFault:fault}}})\">{{fault?'Kết nối lại cảm biến ảo':'Giả lập lỗi cảm biến'}}</v-btn><v-btn data-testid=\"reset\" :disabled=\"!live\" variant=\"outlined\" @click=\"reset\">Đặt lại demo</v-btn></div></section>\n    <section class=\"bottom\"><article><h2>Lệnh & phản hồi MQTT</h2><div class=\"scroll\"><table><thead><tr><th>Thời gian</th><th>Lệnh / nguồn</th><th>ACK</th></tr></thead><tbody><tr v-for=\"c in v.commands\" :key=\"c.id\"><td>{{time(c.sentAt)}}<small class=\"id\">{{c.id}}</small></td><td>{{c.action}} · {{c.source}}</td><td>{{ackLabel(c.status)}}</td></tr><tr v-if=\"!v.commands.length\"><td colspan=\"3\">Chưa gửi lệnh.</td></tr></tbody></table></div></article><article><h2>Lịch sử hoạt động</h2><div class=\"scroll\"><table><tbody><tr v-for=\"(h,i) in v.history\" :key=\"i\"><td>{{time(h.time)}}</td><td><b>{{h.kind}}</b><br>{{h.detail}}</td></tr></tbody></table></div></article></section>\n    <footer>SIMULATION · {{v.device_id}} · Telemetry cuối: {{time(v.last_valid)}} · Ngưỡng AUTO 40/50/60°C → 30/70/100%; bảo vệ 60/57°C giữ nguyên từ firmware Wokwi.</footer>\n  </main><p v-else>Đang kết nối CNC Monitor…</p>\n</template>\n<script>\nexport default {\n  data(){return {now:Date.now(),receivedAt:0,clock:null,ambient:25,heat:75,speed:1,fault:false}},\n  computed:{\n    v(){return this.msg?.payload||{}},\n    live(){return this.v.online===true&&this.now-this.receivedAt<5000},\n    statusText(){return this.v.broker?'CHỜ TELEMETRY':'MQTT OFFLINE'},\n    validSettings(){return Number.isFinite(this.ambient)&&this.ambient>=-20&&this.ambient<=60&&Number.isFinite(this.heat)&&this.heat>=0&&this.heat<=1000&&Number.isFinite(this.speed)&&this.speed>=0.1&&this.speed<=20},\n    fanStyle(){const p=this.live?this.v.pwm_raw:0;return {animationDuration:(p?1.8/(p/255):1)+'s',animationPlayState:p?'running':'paused',opacity:p?1:0.3}},\n    bands(){const a=this.v.chart||[],r=[];if(a.length<2)return r;for(let i=0;i<a.length-1;i++)if(a[i].state==='BOOST')r.push({x:this.x(a[i].at),width:Math.max(1,this.x(a[i+1].at)-this.x(a[i].at))});return r}\n  },\n  watch:{msg:{handler(){this.receivedAt=Date.now()},immediate:true}},\n  mounted(){this.clock=setInterval(()=>this.now=Date.now(),250)},\n  unmounted(){clearInterval(this.clock)},\n  methods:{\n    time(t){return t==null?'—':new Date(t).toLocaleTimeString('vi-VN',{hour12:false})},\n    x(at){const a=this.v.chart||[];if(a.length<2)return 44;return 44+(at-a[0].at)/Math.max(1,a[a.length-1].at-a[0].at)*540},\n    range(kind){if(kind==='pwm')return [0,100];const a=(this.v.chart||[]).map(p=>p.temperature).filter(t=>t!==null);return a.length?[Math.floor(Math.min(...a,35)/5)*5,Math.ceil(Math.max(...a,60)/5)*5]:[20,80]},\n    tick(kind,n){const [lo,hi]=this.range(kind);return (hi-(hi-lo)*n/4).toFixed(0)},\n    line(kind){const [lo,hi]=this.range(kind);let gap=true;return (this.v.chart||[]).map(p=>{if(p[kind]===null){gap=true;return ''}const s=`${gap?'M':'L'}${this.x(p.at).toFixed(1)},${(148-(p[kind]-lo)/(hi-lo)*128).toFixed(1)}`;gap=false;return s}).join(' ')},\n    apply(){if(this.validSettings)this.send({payload:{type:'SIM_CONFIG',settings:{ambientC:this.ambient,heatWatts:this.heat,speed:this.speed}}})},\n    reset(){this.ambient=25;this.heat=75;this.speed=1;this.fault=false;this.send({payload:{type:'SIM_CONFIG',reset:true}})},\n    ackLabel(s){return {WAITING:'ĐANG CHỜ',ACCEPTED:'ĐƯỢC CHẤP NHẬN',DUPLICATE:'TRÙNG LỆNH',TIMEOUT:'HẾT THỜI GIAN CHỜ',REJECTED:'BỊ TỪ CHỐI'}[s]||s}\n  }\n}\n</script>\n<style>\n.sc{font-family:'Segoe UI',sans-serif;color:#173849;max-width:1440px;margin:auto;padding:12px}.sc header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}.sc h1{font-size:34px;font-weight:750;letter-spacing:-1.3px;margin:8px 0}.sc h1 span{font-weight:350}.sc p{font-size:13px;color:#607786;margin:8px 0;line-height:1.5}.sc .eyebrow{font-weight:700;letter-spacing:2px;color:#0c9192;font-size:11px}.health{font-size:11px;font-weight:700;display:flex;align-items:center;gap:8px}.health i{height:8px;width:8px;border-radius:50%;background:#ef783e}.health i.on{background:#13a58b;box-shadow:0 0 0 4px #13a58b15}.sim-banner{display:flex;gap:18px;align-items:center;padding:14px 20px;background:#e7f5f3;border:1px solid #b7ded6;border-radius:9px;color:#16736b;font-size:12px}.sim-banner b{font-size:11px;letter-spacing:1px;white-space:nowrap}.alert{padding:12px;background:#fff0df;color:#a64b12;border-radius:8px;margin-top:14px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:20px 0}.sc article{border:1px solid #dbe6eb;background:white;border-radius:12px;padding:24px}.metrics small{font-size:10px;letter-spacing:1.5px;color:#69828f;font-weight:700}.temperature{font-size:52px;letter-spacing:-2px;font-weight:600;line-height:1.5}.temperature em{font-size:21px;letter-spacing:0;font-style:normal;color:#7a929d;margin-left:7px}.thermo{height:5px;background:#e9eff3;border-radius:3px;overflow:hidden}.thermo i{display:block;background:linear-gradient(90deg,#26b2a3,#f1ae55);height:100%;transition:width 1s}.fan-card{display:flex;align-items:center;justify-content:space-between;gap:10px}.fan{width:92px;height:92px;color:#0c9192;animation:sc-spin linear infinite}.state{font-weight:650;font-size:27px;margin:23px 0 17px;color:#16898a}.state.BOOST{color:#eb6e30}.state.OVERHEAT,.state.SENSOR_FAULT{color:#bd433a}.control{padding:20px 24px;border:1px solid #dbe6eb;border-radius:12px;background:white;display:flex;justify-content:space-between;align-items:center;gap:16px}.sc h2{font-size:16px;font-weight:650;margin:0}.actions{display:flex;gap:10px;flex-wrap:wrap}.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0}.chart-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.chart-title small{font-size:10px;color:#7b919d}.plot{width:100%;display:block;overflow:visible}.plot text{font-size:10px;fill:#718996}.legend{font-size:10px!important;display:flex;gap:6px;align-items:center}.legend i{width:16px;height:3px;background:#0c9192}.legend i.pwm{background:#ec6b32}.legend span{margin-left:auto;color:#ad7737}.settings{background:#edf4f7;padding:24px;border-radius:12px}.fields{display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin:18px 0}.fields label{display:flex;flex-direction:column;font-size:11px;gap:6px;color:#526c7b}.fields input{background:white;border:1px solid #c5d7df;border-radius:6px;padding:8px 12px;width:145px;color:#173849}.bottom{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0}.scroll{max-height:260px;overflow:auto;margin-top:12px}.sc table{width:100%;border-collapse:collapse;text-align:left;font-size:11px}.sc td,.sc th{border-bottom:1px solid #e4ecef;padding:10px 6px;vertical-align:top}.sc th{color:#728b98;font-weight:500}.sc .id{display:block;max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:9px;color:#78929d}.sc footer{font-size:10px;color:#7a929d;line-height:1.8;padding:0 4px 16px}@keyframes sc-spin{to{transform:rotate(360deg)}}@media(max-width:900px){.metrics{grid-template-columns:1fr}.charts,.bottom{grid-template-columns:1fr}.sc header,.control{align-items:flex-start;flex-direction:column;gap:15px}.sim-banner{align-items:flex-start;flex-direction:column;gap:5px}.sc h1{font-size:28px}}@media(prefers-reduced-motion:reduce){.fan{animation:none}}\n</style>\n",
+    "storeOutMessages": true,
+    "passthru": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": ""
+  },
+  {
+    "id": "sim_n14_manual",
+    "type": "function",
+    "z": "sim_n14_cnc_week56",
+    "name": "Dashboard request",
+    "x": 940,
+    "y": 40,
+    "wires": [
+      [
+        "sim_n14_engine"
+      ],
+      [
+        "sim_n14_out"
+      ]
+    ],
+    "outputs": 2,
+    "func": "if (msg.payload && typeof msg.payload === 'object') {\n const p=msg.payload;\n if (p.type !== 'SIM_CONFIG') return null;\n const payload={device_id:'smart-cooling-sim',...(p.reset?{reset:true}:{settings:p.settings})};\n return [null,{topic:\"cnc/local-smart-cooling-sim/cmd/simulation\",payload:JSON.stringify(payload),qos:1,retain:false}];\n}\nmsg.kind='manual';return [msg,null];"
+  },
+  {
+    "id": "sim_n14_out",
+    "type": "mqtt out",
+    "z": "sim_n14_cnc_week56",
+    "name": "Commands · QoS1 · retain=false",
+    "x": 940,
+    "y": 200,
+    "wires": [],
+    "topic": "",
+    "qos": "1",
+    "retain": "false",
+    "broker": "sim_n14_broker",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": ""
+  },
+  {
+    "id": "sim_n14_tick",
+    "type": "inject",
+    "z": "sim_n14_cnc_week56",
+    "name": "Watchdog 1s / ACK deadlines",
+    "x": 210,
+    "y": 320,
+    "wires": [
+      [
+        "sim_n14_engine"
+      ]
+    ],
+    "props": [
+      {
+        "p": "kind",
+        "v": "tick",
+        "vt": "str"
+      }
+    ],
+    "repeat": "1",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "0.5"
+  },
+  {
+    "id": "sim_n14_status",
+    "type": "status",
+    "z": "sim_n14_cnc_week56",
+    "name": "MQTT connection",
+    "x": 180,
+    "y": 400,
+    "wires": [
+      [
+        "sim_n14_broker_tag"
+      ]
+    ],
+    "scope": [
+      "sim_n14_telemetry",
+      "sim_n14_out"
+    ]
+  },
+  {
+    "id": "sim_n14_broker_tag",
+    "type": "change",
+    "z": "sim_n14_cnc_week56",
+    "name": "Broker event",
+    "x": 380,
+    "y": 400,
+    "wires": [
+      [
+        "sim_n14_engine"
+      ]
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "kind",
+        "pt": "msg",
+        "to": "broker",
+        "tot": "str"
+      }
+    ]
+  },
+  {
+    "id": "sim_n14_log",
+    "type": "file",
+    "z": "sim_n14_cnc_week56",
+    "name": "Append alarm / command / ACK history",
+    "x": 960,
+    "y": 300,
+    "wires": [],
+    "filename": "C:\\IoT-CNC\\smart-cooling\\logs\\node-red-history.jsonl",
+    "filenameType": "str",
+    "appendNewline": true,
+    "createDir": true,
+    "overwriteFile": "false",
+    "encoding": "utf8"
+  },
+  {
+    "id": "sim_n14_catch",
+    "type": "catch",
+    "z": "sim_n14_cnc_week56",
+    "name": "Runtime errors",
+    "x": 200,
+    "y": 480,
+    "wires": [
+      [
+        "sim_n14_error_tag"
+      ]
+    ],
+    "scope": [
+      "sim_n14_engine",
+      "sim_n14_out",
+      "sim_n14_dashboard"
+    ],
+    "uncaught": false
+  },
+  {
+    "id": "sim_n14_error_tag",
+    "type": "change",
+    "z": "sim_n14_cnc_week56",
+    "name": "Error event",
+    "x": 390,
+    "y": 480,
+    "wires": [
+      [
+        "sim_n14_engine"
+      ]
+    ],
+    "rules": [
+      {
+        "t": "set",
+        "p": "kind",
+        "pt": "msg",
+        "to": "error",
+        "tot": "str"
+      }
+    ]
+  },
+  {
+    "id": "sim_n14_log_catch",
+    "type": "catch",
+    "z": "sim_n14_cnc_week56",
+    "name": "History write errors",
+    "x": 720,
+    "y": 400,
+    "wires": [
+      [
+        "sim_n14_debug"
+      ]
+    ],
+    "scope": [
+      "sim_n14_log"
+    ],
+    "uncaught": false
+  },
+  {
+    "id": "sim_n14_debug",
+    "type": "debug",
+    "z": "sim_n14_cnc_week56",
+    "name": "History storage failure",
+    "x": 980,
+    "y": 400,
+    "wires": [],
+    "active": true,
+    "tosidebar": true,
+    "console": true,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full"
+  },
+  {
+    "id": "sim_n14_note",
+    "type": "comment",
+    "z": "sim_n14_cnc_week56",
+    "name": "Không inject dữ liệu giả lên HiveMQ. Test dùng broker localhost riêng.",
+    "x": 390,
+    "y": 40,
+    "wires": [],
+    "info": "See README.md and TEST-REPORT.md. Retained telemetry/ACK are rejected; retained status alone never means online."
+  },
+  {
+    "id": "sim_n14_telemetry",
+    "type": "mqtt in",
+    "z": "sim_n14_cnc_week56",
+    "name": "Receive telemetry",
+    "x": 200,
+    "y": 120,
+    "wires": [
+      [
+        "sim_n14_engine"
+      ]
+    ],
+    "topic": "cnc/local-smart-cooling-sim/telemetry",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "sim_n14_broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0
+  },
+  {
+    "id": "sim_n14_device_status",
+    "type": "mqtt in",
+    "z": "sim_n14_cnc_week56",
+    "name": "Receive status",
+    "x": 200,
+    "y": 190,
+    "wires": [
+      [
+        "sim_n14_engine"
+      ]
+    ],
+    "topic": "cnc/local-smart-cooling-sim/status",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "sim_n14_broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0
+  },
+  {
+    "id": "sim_n14_ack",
+    "type": "mqtt in",
+    "z": "sim_n14_cnc_week56",
+    "name": "Receive ack",
+    "x": 200,
+    "y": 260,
+    "wires": [
+      [
+        "sim_n14_engine"
+      ]
+    ],
+    "topic": "cnc/local-smart-cooling-sim/ack",
+    "qos": "1",
+    "datatype": "utf8",
+    "broker": "sim_n14_broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0
+  }
+]

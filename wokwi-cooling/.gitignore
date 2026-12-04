@@ -1,0 +1,6 @@
+runtime/
+logs/
+evidence/*.html
+evidence/*.txt
+reference/cached-flight.txt
+.tools/

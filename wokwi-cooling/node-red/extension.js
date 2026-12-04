@@ -1,0 +1,21 @@
+// Injected into a copy of the old engine; never modifies the old flow.
+const d = decode(msg.payload);
+// A source change flushes the filter; a valid fault frame keeps the connection online.
+const activeFault = d.sensor_ok===false && d.temperature===null && d.filtered===null && d.state==='SENSOR_FAULT' && d.pwm_raw===255;
+const activeValid = d.sensor_ok===true && number(d.temperature,-55,125) && number(d.filtered,-55,125) && d.state!=='SENSOR_FAULT';
+const sourceValid = d.control_source==='SENSOR' && d.temperature_source==='DS18B20_WOKWI' &&
+    ['MODEL','MANUAL'].includes(d.sensor_drive) && d.firmware_revision==='ds-loop-v1' &&
+    (activeFault || (activeValid && d.ds18b20_ok===true && d.temperature===d.ds18b20_temperature));
+if(d.source!=='WOKWI'||!['SENSOR','THERMAL_SIM'].includes(d.control_source)||!sourceValid||
+   !['IDLE','NORMAL_LOAD','HEAVY_LOAD','CUSTOM'].includes(d.cnc_load)||typeof d.ds18b20_ok!=='boolean'||
+   (d.ds18b20_ok?!number(d.ds18b20_temperature,-55,125):d.ds18b20_temperature!==null)||
+   d.chip_temperature_source!=='THERMAL_MODEL'||!number(d.chip_temperature,-55,2000)||!number(d.heat_watts,0,500)||
+   !number(d.ambient_temperature,-55,125)||typeof d.overheat!=='boolean'||typeof d.chip_overheat!=='boolean'||
+   d.chip_overheat!==(d.chip_temperature>=60)||Math.abs(d.pwm-d.pwm_raw/255*100)>0.11||!number(d.boost_remaining_ms,0,120000))
+  throw Error('Cần telemetry WOKWI hợp lệ với nguồn điều khiển và nhiệt chip được gắn nhãn');
+if(s.activeBoot && s.activeBoot!==d.boot_id && now-s.lastActiveAt<STALE_MS) {
+    s.conflictUntil=now+STALE_MS;
+    throw Error('CONFLICT: nhiều phiên Wokwi phát cùng topic. Dừng các phiên thừa.');
+}
+s.activeBoot=d.boot_id;s.lastActiveAt=now;
+if(now<(s.conflictUntil||0)) throw Error('CONFLICT: chờ chỉ còn một nguồn telemetry ổn định');

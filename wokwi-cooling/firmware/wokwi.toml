@@ -1,0 +1,7 @@
+# Verified build: evidence/firmware-build/20261130T174522363Z-553d32a8/manifest.json
+# Keep this paired with the firmware and diagram hashes recorded in that manifest.
+[wokwi]
+version = 1
+rfc2217ServerPort = 4000
+firmware = '../.tools/firmware-builds/20261130T174522363Z-553d32a8/build/sketch.ino.merged.bin'
+elf = '../.tools/firmware-builds/20261130T174522363Z-553d32a8/build/sketch.ino.elf'

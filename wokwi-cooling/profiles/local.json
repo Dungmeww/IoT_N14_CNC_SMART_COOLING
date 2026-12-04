@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "name": "local",
+  "esp32Host": "host.wokwi.internal",
+  "windowsHost": "127.0.0.1",
+  "brokerPort": 1883,
+  "esp32Username": "cnc_esp32",
+  "serverUsername": "cnc_server",
+  "topicRoot": "n14/cnc/476196575269685249",
+  "deviceId": "n14-cnc-01",
+  "nodeRedPort": 1882,
+  "serialPort": 4000
+}

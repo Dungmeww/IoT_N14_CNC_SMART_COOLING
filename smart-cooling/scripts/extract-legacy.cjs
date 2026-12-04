@@ -1,0 +1,10 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '../..');
+const html = fs.readFileSync(path.join(root, 'wokwi-page.html'), 'utf8');
+const match = html.match(/<pre[^>]*><code>([\s\S]*?)<\/code>/);
+if (!match) throw Error('Không tìm thấy sketch trong bản lưu Wokwi');
+const code = match[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;/g, "'");
+fs.mkdirSync(path.join(root, 'smart-cooling/docs'), {recursive:true});
+fs.writeFileSync(path.join(root, 'smart-cooling/docs/original-wokwi.ino'), code);
+console.log(code);

@@ -1,0 +1,21 @@
+{
+  "projectUrl": "https://wokwi.com/projects/479060655043772417",
+  "broker": "broker.hivemq.com",
+  "brokerPort": 1883,
+  "topicRoot": "n14/cnc/476196575269685249",
+  "deviceId": "n14-cnc-01",
+  "files": [
+    {
+      "name": "sketch.ino",
+      "sha256": "56a6532e6f611317dadbc6cf1093096b16ace94a273e37977af46b7005f9ff34"
+    },
+    {
+      "name": "diagram.json",
+      "sha256": "ac3ad634873aced64253f816fb8fe18a218e961909c451e445d4a4567e5f851a"
+    },
+    {
+      "name": "libraries.txt",
+      "sha256": "6f70cdcd06ffea159719295bb54264d1059604534945a7cc658b1b6e4caccd8f"
+    }
+  ]
+}

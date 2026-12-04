@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light"><title>CNC Smart Cooling · Demo trực tiếp</title>
+  <link rel="stylesheet" href="/cnc-demo/style.css">
+  <script defer src="/cnc-demo/model.js"></script><script defer src="/cnc-demo/machine.js"></script><script defer src="/cnc-demo/app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div><p class="eyebrow">NHÓM 14 · INDUSTRIAL IOT</p><h1>CNC <span>Smart Cooling</span></h1><p class="subtitle">Từ một lệnh điều khiển đến thay đổi nhiệt độ thực trên Wokwi.</p></div>
+      <div class="header-actions"><span class="readonly">CHỈ QUAN SÁT</span><a href="/dashboard/cnc" target="_blank" rel="noopener">Mở CNC Monitor</a></div>
+    </header>
+    <div class="session-bar" role="status"><span id="health" class="health">CHỜ KẾT NỐI MONITOR</span><span>Boot <b id="boot">—</b></span><span>Seq <b id="seq">—</b></span><span>Mẫu cuối <b id="last-seen">—</b></span></div>
+
+    <details class="panel system disclosure" aria-labelledby="system-title">
+      <summary class="section-head"><div><p class="eyebrow">DÒNG DỮ LIỆU</p><h2 id="system-title">Một hệ thống, cùng một phiên</h2></div><p>Telemetry & ACK từ Wokwi · lệnh từ CNC Monitor</p></summary>
+      <div class="topology">
+        <article class="node" id="node-wokwi"><span class="node-icon">ESP32</span><h3>Wokwi</h3><p>DS18B20 · PWM · ACK</p><small id="wokwi-status">Chờ thiết bị</small></article>
+        <div class="wire"><span>MQTT</span><i></i><small>đọc cảm biến / nhận lệnh</small></div>
+        <article class="node" id="node-broker"><span class="node-icon">MQTT</span><h3>Mosquitto Local</h3><p>Broker · xác thực · ACL</p><small id="broker-status">Chưa xác minh</small></article>
+        <div class="wire"><span>MQTT</span><i></i><small>telemetry / cmd / ACK</small></div>
+        <article class="node" id="node-red"><span class="node-icon">FLOW</span><h3>Node-RED</h3><p>Đối chiếu lệnh & trạng thái</p><small id="red-status">Đang kết nối</small></article>
+        <div class="wire"><span>GIAO DIỆN</span><i></i><small>dùng chung dữ liệu</small></div>
+        <article class="node" id="node-monitor"><span class="node-icon">UI</span><h3>CNC Monitor</h3><p>Nơi người dùng gửi lệnh</p><small>Trang này không gửi lệnh</small></article>
+      </div>
+    </details>
+
+    <section class="machine-grid" aria-label="Mô hình CNC và số đo thật">
+      <article class="panel machine-panel">
+        <div class="section-head"><div><p class="eyebrow">WOKWI SIMULATION</p><h2>Nhìn thấy quá trình làm mát</h2></div><span class="tag" id="controller">CHỜ WOKWI</span></div>
+        <div class="machine-scene" id="machine-scene">
+          <div class="scene-heading"><span>Mô hình lắp đặt CNC mini</span><small>Kéo xoay · chọn hình rồi cuộn để thu/phóng</small></div>
+          <canvas id="machine-canvas" tabindex="0" role="img" aria-label="Mô hình phối cảnh CNC mini: ds1 áp sát spindle, quạt bên phải, ESP32 phía sau trục X. Kéo để xoay; khi chọn hình dùng phím mũi tên, cộng/trừ và Home để đổi góc nhìn."></canvas>
+          <div class="scene-parts"><span>DS18B20 áp vào spindle</span><span>Quạt gắn bên phải</span><span>ESP32 ở mặt sau</span></div>
+        </div>
+        <div class="machine-caption"><span id="process-caption">Chờ số đo thật từ ESP32 Wokwi.</span><small>Hình minh họa · quạt quay theo PWM, không đo RPM</small></div>
+        <div class="machine-stats"><div><span>Nguồn cảm biến</span><strong id="sensor-drive">—</strong></div><div><span>Tải CNC</span><strong id="cnc-load">—</strong></div><div><span>Nguồn nhiệt</span><strong id="heat">— W</strong></div><div><span>Cầu nối ds1</span><strong id="bridge">Chờ dữ liệu</strong></div></div>
+      </article>
+      <article class="panel readings"><p class="eyebrow">SỐ ĐO ESP32 ĐỌC TỪ DS18B20</p><div class="temperature"><strong id="temperature">—</strong><span>°C</span></div><p id="sensor-status">Chưa có số đo cảm biến hợp lệ</p><div class="temperature-track"><i id="temperature-bar"></i></div><div class="pwm-heading"><h2>Công suất quạt</h2><span id="pwm-percent">— %</span></div><div class="pwm-track"><i id="pwm-bar"></i></div><p class="raw">PWM <strong id="pwm-raw">—</strong> / 255</p><div class="reading-footer"><span>Chế độ <b id="mode">—</b></span><span id="remaining">Chờ telemetry</span></div></article>
+    </section>
+
+    <details class="panel command-panel disclosure" aria-label="Từ lệnh đến kết quả">
+      <summary class="section-head"><div><p class="eyebrow">TỪ LỆNH ĐẾN KẾT QUẢ</p><h2 id="command-title">Một lần bấm, từng bước được xác nhận</h2></div><span class="tag" id="command-result">CHƯA CÓ LỆNH</span></summary>
+      <p id="command-meta" class="command-meta">Bấm điều khiển tại CNC Monitor. Trang demo chỉ theo dõi.</p>
+      <ol class="steps" id="steps"></ol>
+      <p class="subtle" id="timeline-note">ACK xác nhận nhận lệnh; telemetry và số đo DS18B20 xác nhận kết quả thực tế.</p>
+    </details>
+
+    <details class="panel charts-panel disclosure" aria-labelledby="chart-title">
+      <summary class="section-head"><div><p class="eyebrow">THEO DÕI CÙNG BOOT</p><h2 id="chart-title">Nhiệt độ thay đổi, PWM phản hồi</h2></div><span id="chart-status" class="subtle">Chưa có mẫu</span></summary>
+      <div class="plots"><article><div class="plot-heading"><h3>DS18B20</h3><span class="key temperature-key">Nhiệt độ cảm biến · °C</span></div><svg id="temperature-chart" class="plot" viewBox="0 0 620 200" role="img" aria-label="Lịch sử nhiệt độ DS18B20 cùng Boot"></svg></article><article><div class="plot-heading"><h3>Quạt</h3><span class="key pwm-key">PWM · %</span></div><svg id="pwm-chart" class="plot" viewBox="0 0 620 200" role="img" aria-label="Lịch sử PWM cùng Boot"></svg></article></div>
+    </details>
+    <footer><span>MQTT LOCAL · CNC SMART COOLING · NHÓM 14</span></footer>
+  </main>
+</body>
+</html>

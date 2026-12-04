@@ -1,0 +1,27 @@
+{
+  "entries": [
+    {
+      "id": "reviewed-comments-20261127",
+      "projectUrl": "https://wokwi.com/projects/479060655043772417",
+      "reviewedAt": "2026-11-27T05:12:25.501530+00:00",
+      "review": "Compared full ZIP against hash-verified recorded baseline. Only three Vietnamese comments and blank/trailing whitespace changed; no executable changes. Diagram and libraries identical. Cloud is read-only.",
+      "files": [
+        {
+          "name": "sketch.ino",
+          "sha256": "7f6cb9f4ba1348307b8ef36704066ace974ae215871fbd66130db2f56a9711a8",
+          "bytes": 17478
+        },
+        {
+          "name": "diagram.json",
+          "sha256": "ac3ad634873aced64253f816fb8fe18a218e961909c451e445d4a4567e5f851a",
+          "bytes": 2262
+        },
+        {
+          "name": "libraries.txt",
+          "sha256": "6f70cdcd06ffea159719295bb54264d1059604534945a7cc658b1b6e4caccd8f",
+          "bytes": 51
+        }
+      ]
+    }
+  ]
+}
