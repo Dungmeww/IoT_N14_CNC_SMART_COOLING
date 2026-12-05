@@ -27,15 +27,25 @@ test('Local branch is separate; HiveMQ flow and MQTT command wire stay intact',(
  assert.equal(local.find(n=>n.id==='wokwi_telegram_alerts').wires[0].length,0);
  assert.equal(JSON.stringify(local).includes('TELEGRAM_BOT_TOKEN='),false);
 });
-test('high DS18B20 alerts once; recovery at 65; stale or invalid readings ignored',()=>{
- const h=harness();h.run(h.view({ds18b20_temperature:70}));
- assert.equal(h.sent.length,1);assert.match(h.sent[0].body.text,/70\.0/);
- h.run(h.view({ds18b20_temperature:75}));h.run(h.view({ds18b20_temperature:66}));
+test('high DS18B20 alerts at 60 once; recovery at 57; stale or invalid readings ignored',()=>{
+ const h=harness();h.run(h.view({ds18b20_temperature:59.99}));assert.equal(h.sent.length,0);
+ h.run(h.view({ds18b20_temperature:60}));
+ assert.equal(h.sent.length,1);assert.match(h.sent[0].body.text,/60\.0/);
+ h.run(h.view({ds18b20_temperature:65}));h.run(h.view({ds18b20_temperature:57.01}));
  assert.equal(h.sent.length,1);
- h.run(h.view({online:false,connection:'STALE',age_ms:5001,ds18b20_temperature:64}));
+ h.run(h.view({online:false,connection:'STALE',age_ms:5001,ds18b20_temperature:56}));
  assert.equal(h.sent.length,2);assert.match(h.sent[1].body.text,/mất kết nối/);
- h.run(h.view({ds18b20_ok:false,ds18b20_temperature:64}));assert.equal(h.sent.length,2);
- h.run(h.view({ds18b20_temperature:65}));assert.equal(h.sent.length,3);assert.match(h.sent[2].body.text,/bình thường/);
+ h.run(h.view({ds18b20_ok:false,ds18b20_temperature:56}));assert.equal(h.sent.length,2);
+ h.run(h.view({ds18b20_temperature:57}));assert.equal(h.sent.length,3);assert.match(h.sent[2].body.text,/bình thường/);
+ h.run(h.view({ds18b20_temperature:57}));assert.equal(h.sent.length,3);
+});
+test('invalid/stale high values ignored; new hot episode respects cooldown',()=>{
+ const h=harness();h.run(h.view({ds18b20_temperature:60,ds18b20_ok:false}));
+ h.run(h.view({ds18b20_temperature:60,age_ms:5000}));assert.equal(h.sent.length,0);
+ h.run(h.view({ds18b20_temperature:60}));h.run(h.view({ds18b20_temperature:57}));assert.equal(h.sent.length,2);
+ h.run(h.view({ds18b20_temperature:60}));assert.equal(h.sent.length,2);
+ h.run(h.view({ds18b20_temperature:57}));h.advance(60000);
+ h.run(h.view({ds18b20_temperature:60}));assert.equal(h.sent.length,4);
 });
 test('LWT and stale timeout share one outage; recovery needs two fresh samples',()=>{
  const h=harness();h.run(h.view());

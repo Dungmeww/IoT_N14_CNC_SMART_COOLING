@@ -16,7 +16,7 @@ Sau đó mở shortcut **CNC Smart Cooling** như thường lệ. Node-RED Local
 
 ## Khi trình bày
 
-- Nhiệt độ DS18B20 hợp lệ, còn mới đạt **70°C**: báo nóng một lần. Xuống **65°C**: báo bình thường.
+- Nhiệt độ DS18B20 hợp lệ, còn mới đạt **60°C**: báo nóng một lần, cùng mốc OVERHEAT của firmware. Xuống **57°C**: báo bình thường. Không thay đổi firmware hoặc cách điều khiển quạt.
 - ESP32 mất kết nối hoặc telemetry quá hạn: báo một lần cho đợt đó. Hai mẫu mới liên tiếp cùng phiên thì báo phục hồi.
 - BOOST: chỉ báo khi ESP32 trả **ACK accepted** đúng UUID và Boot; tin nhắn ghi thời lượng thực. Bấm nút nhưng chưa có ACK thì không báo.
 
@@ -33,3 +33,9 @@ Kiểm tiếp với Wokwi thật, Boot `11385da2`: một lần BOOST10 có ACK a
 Bản shutdown mới đã kiểm riêng trên Boot `af3a06b2`: Ctrl+C → runner dừng → chờ Stop/đóng Wokwi → Node-RED/broker tự dừng, tất cả exit0, cổng và khóa sạch. Xem [hướng dẫn dừng Local](CNC_MQTT_LOCAL_DEMO.md#dừng-sạch). Raw log, token và cấu hình private được lưu riêng trên máy demo, không đưa lên repository.
 
 Nếu cửa sổ nhập từng báo lỗi nạp lệnh mã hóa, dùng bản `telegram-token.ps1` hiện hành: script nạp trực tiếp module Security đi kèm Windows PowerShell, không phụ thuộc PSModulePath kế thừa từ ứng dụng.
+
+## Đồng bộ mốc OVERHEAT — 05/12/2026
+
+Mốc Telegram hiện hành là **cảnh báo từ 60°C, phục hồi khi xuống 57°C**, cùng hai mốc của firmware. Đã kiểm biên 59,99/60°C và 57,01/57°C, dữ liệu lỗi/cũ và chống trùng: 6 kiểm thử offline PASS. Node-RED cô lập gửi thật hai tin giả lập ở 60°C và 57°C, HTTP 200/`ok=true`/đúng chat; người nhận xác nhận đủ hai tin, không trùng. Đây là phép thử sự kiện giả lập, chưa tạo quá nhiệt thật trên Wokwi trong lượt cập nhật này.
+
+Chỉ node Telegram được cập nhật trong phiên Local đang chạy; dây nối/node khác, credential mã hóa, firmware ghim, sensor bridge và logic điều khiển giữ nguyên. Phiên đang có được bảo toàn; Node-RED thử nghiệm cô lập đã dừng.

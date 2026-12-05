@@ -38,12 +38,12 @@ if (fresh) {
 // Chỉ nhiệt độ DS18B20 hợp lệ, còn mới mới được mở/đóng cảnh báo.
 if (sensorFresh) {
   const t = v.ds18b20_temperature;
-  if (!s.hot && t >= 70) {
+  if (!s.hot && t >= 60) {
     s.hot = true;
-    events.push(['hot', `🌡️ CNC Smart Cooling: nhiệt độ DS18B20 cao ${t.toFixed(1)}°C (từ 70°C).`]);
-  } else if (s.hot && t <= 65) {
+    events.push(['hot', `🌡️ CNC Smart Cooling: nhiệt độ DS18B20 cao ${t.toFixed(1)}°C (OVERHEAT từ 60°C).`]);
+  } else if (s.hot && t <= 57) {
     s.hot = false;
-    events.push(['normal', `✅ CNC Smart Cooling: nhiệt độ DS18B20 đã về mức bình thường ${t.toFixed(1)}°C (≤65°C).`]);
+    events.push(['normal', `✅ CNC Smart Cooling: nhiệt độ DS18B20 đã về mức bình thường ${t.toFixed(1)}°C (≤57°C).`]);
   }
 }
 
