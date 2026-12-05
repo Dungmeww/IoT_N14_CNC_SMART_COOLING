@@ -8,6 +8,8 @@ Kết quả thuộc môi trường mô phỏng Wokwi, chưa phải phép đo tr�
 
 Mở shortcut **CNC Smart Cooling** trên Desktop và nhập mật khẩu **cnc_server**; không cần bật Mosquitto riêng. Shortcut hiện chạy Node trực tiếp và đã kiểm khởi động/shutdown trên máy demo. Launcher mở Node-RED và CNC Monitor ngay khi Node-RED sẵn sàng. Tại đúng cửa sổ firmware Local, chọn **Wokwi: Start Simulator** rồi bấm **DS18B20 ds1** để mở popup. Giữ mô phỏng và popup hiển thị; chờ **LOCAL_MAIN_READY** xác nhận readback cùng Boot trước khi điều khiển.
 
+**Bản chính đã chốt ngày 05/12/2026** gồm Telegram tự chạy khi token private đã được cấu hình và máy có Internet: cảnh báo DS18B20 từ **60°C**, phục hồi khi xuống **57°C**, thông báo BOOST sau ACK và mất/phục hồi kết nối. Không cần nhập lại Bot Token mỗi lần mở shortcut.
+
 - [CNC Monitor](http://127.0.0.1:1882/dashboard/cnc): số đo, mô hình máy, biểu đồ và các nút điều khiển.
 - [CNC Demo](http://127.0.0.1:1882/cnc-demo/): trang trình bày chỉ quan sát, dùng cùng dữ liệu của Monitor.
 - [Hướng dẫn Local, dừng sạch và rollback](docs/CNC_MQTT_LOCAL_DEMO.md#khởi-động-gọn-một-lệnh).
@@ -28,6 +30,7 @@ Clone repository chỉ cung cấp source và cấu hình không có mật khẩu
 - [Nghiệm thu MQTT Local](docs/CNC_MQTT_LOCAL_ACCEPTANCE.md): **21 PASS chức năng/IPC + D01 PASS**, tổng **22 PASS, 0 FAIL, 0 NOT TESTED** trong hai bảng bắt buộc.
 - D01 ngày 03/12/2026, Boot `394a7ebf`: một lần bấm BOOST10, ACK trong **208 ms**, PWM **133→255**, DS18B20 **45,5→41°C**, tự về AUTO và shutdown đúng thứ tự. Nguồn sinh nhiệt **50 W**. Raw log/ảnh của phiên được lưu riêng, không kèm repository.
 - [Nghiệm thu VS Code/HiveMQ](docs/CNC_VSCODE_ACCEPTANCE.md): **15 PASS, 0 FAIL, 0 NOT TESTED**, A15 PASS trên Boot `a794e110`. Đây là bộ kết quả riêng, không thay cho Local.
+- [Telegram trên firmware Wokwi](docs/CNC_TELEGRAM_SETUP.md#kiểm-telegram-60c57c-trên-firmware-wokwi--bản-chính): Boot `1c985933`, ds1 chỉnh trong MANUAL, Serial/MQTT xác nhận **60°C → OVERHEAT**, **57°C → AUTO**; người nhận xác nhận tin nóng và phục hồi, không ghi nhận gửi lặp khi giữ 60°C. Shutdown cùng phiên đạt **STOPPED**, các tiến trình thoát0, cổng/khóa sạch. Đây là kết quả kiểm riêng Telegram và shutdown, không phải chạy lại toàn bộ 22 mục Local.
 
 MANUAL và reconnect Local có bằng chứng từ các phiên riêng, chưa chạy lại trên helper mới trong D01. Chưa kiểm live rollback; TCP 1883 chưa có TLS. Các FAIL lịch sử và mục NOT TESTED mở rộng được giữ trong tài liệu nghiệm thu. Bố cục giao diện được cập nhật sau D01 không tự tạo thêm kết quả kiểm thử chức năng.
 

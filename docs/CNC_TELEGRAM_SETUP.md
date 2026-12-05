@@ -36,6 +36,21 @@ Nếu cửa sổ nhập từng báo lỗi nạp lệnh mã hóa, dùng bản `te
 
 ## Đồng bộ mốc OVERHEAT — 05/12/2026
 
-Mốc Telegram hiện hành là **cảnh báo từ 60°C, phục hồi khi xuống 57°C**, cùng hai mốc của firmware. Đã kiểm biên 59,99/60°C và 57,01/57°C, dữ liệu lỗi/cũ và chống trùng: 6 kiểm thử offline PASS. Node-RED cô lập gửi thật hai tin giả lập ở 60°C và 57°C, HTTP 200/`ok=true`/đúng chat; người nhận xác nhận đủ hai tin, không trùng. Đây là phép thử sự kiện giả lập, chưa tạo quá nhiệt thật trên Wokwi trong lượt cập nhật này.
+Mốc Telegram hiện hành là **cảnh báo từ 60°C, phục hồi khi xuống 57°C**, cùng hai mốc của firmware. Đã kiểm biên 59,99/60°C và 57,01/57°C, dữ liệu lỗi/cũ và chống trùng: 6 kiểm thử offline PASS. Node-RED cô lập gửi thật hai tin giả lập ở 60°C và 57°C, HTTP 200/`ok=true`/đúng chat; người nhận xác nhận đủ hai tin, không trùng. Đây là bước thử sự kiện giả lập ban đầu; kết quả trên firmware Wokwi được ghi ở mục tiếp theo.
 
 Chỉ node Telegram được cập nhật trong phiên Local đang chạy; dây nối/node khác, credential mã hóa, firmware ghim, sensor bridge và logic điều khiển giữ nguyên. Phiên đang có được bảo toàn; Node-RED thử nghiệm cô lập đã dừng.
+
+## Kiểm Telegram 60°C/57°C trên firmware Wokwi — bản chính
+
+Ngày 05/12/2026, sử dụng phiên Wokwi đã có trên Boot `1c985933`. Sau khi mô phỏng tiếp tục chạy và có telemetry mới, chọn **Tự chỉnh nhiệt độ (MANUAL)** trên CNC Monitor, chờ ACK/CONFIRMED và bridge nhả quyền ghi ds1. Chỉnh ds1 qua hai mốc; dữ liệu kiểm là số ESP32 đọc từ DS18B20 trong Wokwi, không phải telemetry giả lập hoặc nhiệt độ mô hình chip.
+
+| Mục kiểm | Bằng chứng đã đối chiếu | Kết quả |
+|---|---|---|
+| Cảnh báo từ 60°C | Serial seq294 và MQTT cùng Boot: sensor_ok=true, DS18B20=60°C, OVERHEAT, PWM255; node Telegram báo gửi thành công; người nhận xác nhận có tin cảnh báo 60°C | PASS |
+| Phục hồi ở 57°C | Serial seq441 và MQTT cùng Boot: DS18B20=57°C, AUTO; node Telegram báo gửi thành công; người nhận xác nhận có tin bình thường | PASS |
+| Không gửi lặp trong đợt thử | Hai sự kiện gửi Telegram trong khoảng 60→57°C; giữ 60°C không phát thêm cảnh báo nóng | PASS |
+| Dừng hệ thống | Ctrl+C một lần → runner0 → Stop/đóng riêng Wokwi → Node-RED0/broker0 → STOPPED; console host/owner đều0, không force-kill, cổng1882/1883/4000 và khóa sạch | PASS |
+
+Kết quả này đã được người dùng chốt làm bản chính. Hồ sơ raw lưu riêng trên máy nhóm: `logs/telegram-wokwi-thresholds/20261205T021022270Z/assessment.json`, `threshold-proof.json`, `native-exit.json`, `after.json`. Đây là mã tra cứu, không phải các file được đưa lên GitHub. Các FAIL trước vẫn được giữ trong hồ sơ lịch sử.
+
+Lần sau trên máy demo đã cấu hình: **mở CNC Smart Cooling → đăng nhập cnc_server → Start Wokwi → mở popup ds1 → chờ LOCAL_MAIN_READY**. Giữ popup mở; nguồn tự động dùng cho demo làm mát thông thường. Telegram tự hoạt động khi token private và Internet sẵn sàng. Muốn thử lại hai mốc bằng tay, chọn MANUAL và chờ xác nhận trước khi chỉnh ds1. Mất/phục hồi kết nối Telegram vẫn có bằng chứng từ phép thử sự kiện giả lập riêng; phiên này không thử reconnect hoặc toàn bộ hồi quy.
