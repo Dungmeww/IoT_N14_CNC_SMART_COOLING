@@ -6,6 +6,26 @@
 
 ## Khởi động gọn: một lệnh
 
+### Shortcut có đăng nhập trên máy demo
+
+Mở **CNC Smart Cooling** trên Desktop và nhập mật khẩu **cnc_server**; tên tài khoản đã điền sẵn. Không cần mở Mosquitto hoặc công cụ kiểm tra đăng nhập riêng. Shortcut chạy launcher với `--login`: mở Mosquitto bằng cấu hình Local hiện có, rồi yêu cầu mật khẩu. Chỉ sau khi broker chấp nhận và client đăng nhập đóng sạch, launcher mới khởi động Node-RED, runner và mở workspace Wokwi. Sai mật khẩu giữ nguyên cửa sổ để nhập lại; đóng cửa sổ đăng nhập thì dừng broker do launcher vừa tạo, không mở hệ thống.
+
+Sau khi đăng nhập và Node-RED sẵn sàng, trình duyệt mở ngay hai tab: **[Node-RED](http://127.0.0.1:1882/)** và **[CNC Monitor](http://127.0.0.1:1882/dashboard/cnc)**, không đợi Start Wokwi. Monitor chờ dữ liệu của phiên mới. Bạn vẫn cần **Start Simulator** và mở popup **ds1** theo bước 2 bên dưới; chờ **LOCAL_MAIN_READY** trước khi điều khiển. Wokwi tiếp tục dùng **cnc_esp32** riêng. Dừng theo bước 4 như trước. Nếu Mosquitto cũ còn chạy, dừng đúng cửa sổ đó trước khi dùng shortcut; launcher không chiếm hoặc tắt broker của phiên khác.
+
+Cửa sổ/shortcut được chuẩn bị riêng ngoài repository tại `%LOCALAPPDATA%\IoT-CNC\demo-tools\mqtt-auth`. Không có mật khẩu trong shortcut, tham số hoặc log. Đây là bước xác thực trước khi mở bộ demo, không khóa việc chạy riêng VS Code/Node-RED trên Windows. Các lệnh trực tiếp không có `--login` vẫn giữ hành vi trước đây.
+
+Shortcut hiện trỏ **trực tiếp tới Node**, chạy `local-main.cjs --login`, không qua lệnh gọi native trong PowerShell. Trong phiên20261204T182130045Z/Boot2e99b9bc, người dùng bấm Ctrl+C một lần và giữ cửa sổ mở: launcher còn sống sau `runner.stopped`, chờ đóng tab Wokwi rồi dừng Node-RED/broker. Kết quả **STOPPED**, launcher native exit0 (giữ handle từ trước Ctrl+C), runner/Node-RED/broker exit0, không force-kill; cổng1882/1883/4000 và ba khóa tự giải phóng, guard bị thu hồi. Khi kiểm giao diện, Wokwi đã ở trạng thái Stop; assistant đóng riêng tab để cổng4000 đóng. Đây là PASS shutdown của shortcut hiện tại, giữ riêng với các phiên PowerShell bị ngắt trước đó.
+
+**Bản chính cập nhật 05/12/2026:** shortcut vẫn gọi Node trực tiếp; cửa sổ hiển thị log và chuyển Ctrl+C tới tiến trình quản lý riêng. Tiến trình quản lý giữ nguyên thứ tự runner → chờ Stop/đóng Wokwi → Node-RED → broker → kiểm cổng/khóa. Khi bấm Ctrl+C, giữ cửa sổ mở, Stop và đóng riêng tab Wokwi khi được nhắc; chờ **LOCAL_MAIN_STOPPED**. Kiểm một phiên Boot `af3a06b2` đạt READY và shutdown: cửa sổ/tiến trình quản lý cùng exit0, runner/Node-RED/broker exit0, không force-kill, ba cổng và khóa sạch. Bằng chứng private: `logs/shutdown-supervisor/20261205T014210511Z/assessment.json`. Nhánh xử lý khi đóng terminal đột ngột đã thêm nhưng chưa thử riêng trong phiên này. FAIL trước đó Boot11385da2 với launcher thoát giữa STOPPING vẫn được giữ; không thay bằng PASS của phiên mới.
+
+Phần đăng nhập mới đã kiểm riêng nhánh chặn/hủy; người dùng đã nhập mật khẩu thành công, Node-RED sẵn sàng và workspace Wokwi đã mở. Phiên này chưa có Boot/readback: launcher dừng do quá thời gian chờ Start Wokwi/mở ds1; các tiến trình con thoát0, cổng được giải phóng và không force-kill. Ở phiên tiếp theo 20261204T175540293Z, người dùng tự đăng nhập; assistant Start Wokwi và mở ds1, launcher đạt LOCAL_MAIN_READY trên Boot719f81c3: 23 readback, seq36 Serial/MQTT khớp, DS18B20 45,5°C, MODEL/AUTO/50W, bridge không fault. Đây là PASS khởi động tới READY; chưa BOOST hoặc kiểm shutdown trong phiên này. Giữ nguyên lỗi/timeout trước và không dùng 22 PASS lịch sử thay kết quả của phiên mới.
+
+Bản đã đạt READY và bản hiện hành được lưu riêng có manifest/SHA256 ngoài source tại `%LOCALAPPDATA%\IoT-CNC\demo-tools\approved\LATEST.json`. Đã kiểm thực tế một lần khởi động mới (phiên20261204T181019224Z): user đăng nhập, hai trang tự mở trước khi Start Wokwi; Monitor hiện CHỜ TELEMETRY và cổng4000 chưa có listener. Sau Start/mởds1, đạt LOCAL_MAIN_READY Boot5e15a7fa, 11readback/seq25/DS45,5°C/MODEL/AUTO/50W/khôngfault; chưa BOOST hoặc shutdown phiên mới. Phiên cũ719f81c3 cần recovery vì launcher thoát sau runner.stopped, còn Node-RED/broker; đã dọn đúng PID và ghi bằng chứng, không coi là shutdown bình thường PASS.
+
+### Khởi động trực tiếp
+
+Các lệnh dưới đây giữ cho chẩn đoán. Kết quả shutdown vừa nêu áp dụng cho shortcut chạy Node trực tiếp; cách gọi qua pipeline PowerShell trước đó đã có phiên bị ngắt giữa cleanup, được giữ trong hồ sơ lịch sử.
+
 Trong PowerShell, có thể chạy từ bất kỳ thư mục nào:
 
 ```powershell
@@ -16,7 +36,7 @@ Lệnh tương đương khi terminal ở `C:\IoT-CNC`: `npm.cmd run cooling:loca
 
 1. Launcher dùng `profiles/local-main.json` để kiểm đúng build Local đã ghim; tự chạy Mosquitto loopback, Node-RED và runner/bridge với credential private hiện có. Không rebuild, không tạo tài khoản hoặc thay HiveMQ.
 2. Trong cửa sổ firmware VS Code vừa mở: **F1 → Wokwi: Start Simulator**, rồi bấm **DS18B20 ds1** để mở popup. Đây là hai thao tác còn lại; không cần gõ thêm lệnh. Nếu VS Code chưa mở tự động, dùng đường dẫn workspace launcher in ra. Workspace cần Trusted và license Wokwi đã kích hoạt.
-3. Giữ mô phỏng chạy và popup mở. Launcher chỉ báo **LOCAL_MAIN_READY** sau khi có ít nhất ba readback ds1 cùng Boot; tự mở hai tab Chrome: [demo mới](http://127.0.0.1:1882/cnc-demo/) và [CNC Monitor](http://127.0.0.1:1882/dashboard/cnc). Sau đó mới thao tác điều khiển.
+3. Giữ mô phỏng chạy và popup mở. Hai tab Node-RED/CNC Monitor đã được mở khi Node-RED sẵn sàng. Launcher chỉ báo **LOCAL_MAIN_READY** sau khi có ít nhất ba readback ds1 cùng Boot; sau đó mới thao tác điều khiển. Trang [demo chỉ quan sát](http://127.0.0.1:1882/cnc-demo/) vẫn có thể mở riêng.
 4. Để dừng, tại terminal launcher bấm **Ctrl+C một lần**. Chờ thông báo runner đã dừng, rồi **Stop simulation và đóng riêng tab Wokwi**. Launcher chờ cổng4000 đóng trước khi tự dừng Node-RED và broker. Chờ **LOCAL_MAIN_STOPPED** rồi mới đóng terminal. Nếu chạy qua npm và được hỏi `Terminate batch job (Y/N)`, trả lời `Y` sau khi cleanup kết thúc.
 
 Các tab trình duyệt có thể để mở; khi ngừng nhận dữ liệu, số đo hiện tại sẽ được ẩn. Không đóng popup ds1, Pause Wokwi hoặc kéo nhiệt độ khi nguồn là MODEL. Muốn chỉnh cảm biến bằng tay, chọn MANUAL và chờ xác nhận trước.
@@ -124,6 +144,8 @@ ACK phải khớp UUID/Boot; bước giảm nhiệt/AUTO chỉ được đánh d
 Trang là phần bổ sung sau D01 PASS; kết quả D01 cũ không tự chứng minh mọi hành vi trang mới. Kiểm giao diện bằng phát lại có nhãn riêng, không thay cho một phiên sống.
 
 ## Dừng sạch
+
+**Với shortcut hiện tại:** Ctrl+C một lần tại cửa sổ launcher → chờ runner dừng → Stop simulation và đóng riêng tab Wokwi → chờ `LOCAL_MAIN_STOPPED`. Giữ cửa sổ launcher mở tới khi hoàn tất; cửa sổ Node có thể tự đóng sau khi tiến trình thoát. Shutdown mới nhất đã xác nhận mã native0 và giải phóng đúng tài nguyên ở phiên2e99b9bc như mục shortcut trên. Quy trình ba terminal bên dưới giữ để vận hành riêng các thành phần.
 
 **D01 mới nhất đã đạt toàn bộ shutdown:** C gọi trực tiếp có native exit `0`, `stop.done`, result `SIGINT`, permit thu hồi và khóa tự nhả; sau đó Stop/đóng Wokwi. B gọi trực tiếp có launcher và Node-RED con đều native exit `0`, log `Stopped flows`, report child exit `0` và khóa tự nhả; broker đúng chủ sở hữu nhận shutdown và native exit `0`. Các shell A/B/C còn ở prompt, không còn child ứng dụng; không kill hoặc recovery khóa. Xem shutdown-proof của Boot `394a7ebf` (hồ sơ lưu riêng: `wokwi-cooling/evidence/local-d01-native-helper/20261203T051238293Z/shutdown-proof.json`).
 

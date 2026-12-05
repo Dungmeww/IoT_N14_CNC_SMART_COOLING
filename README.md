@@ -6,17 +6,12 @@ Kết quả thuộc môi trường mô phỏng Wokwi, chưa phải phép đo tr�
 
 ## Khởi động trên máy demo đã cấu hình
 
-Trong PowerShell:
-
-```powershell
-node C:\IoT-CNC\wokwi-cooling\scripts\local-main.cjs
-```
-
-Tại đúng cửa sổ firmware Local, chọn **Wokwi: Start Simulator** rồi bấm **DS18B20 ds1** để mở popup. Giữ mô phỏng và popup hiển thị. Chờ **LOCAL_MAIN_READY** trước khi điều khiển; launcher xác nhận readback cùng Boot rồi mở giao diện.
+Mở shortcut **CNC Smart Cooling** trên Desktop và nhập mật khẩu **cnc_server**; không cần bật Mosquitto riêng. Shortcut hiện chạy Node trực tiếp và đã kiểm khởi động/shutdown trên máy demo. Launcher mở Node-RED và CNC Monitor ngay khi Node-RED sẵn sàng. Tại đúng cửa sổ firmware Local, chọn **Wokwi: Start Simulator** rồi bấm **DS18B20 ds1** để mở popup. Giữ mô phỏng và popup hiển thị; chờ **LOCAL_MAIN_READY** xác nhận readback cùng Boot trước khi điều khiển.
 
 - [CNC Monitor](http://127.0.0.1:1882/dashboard/cnc): số đo, mô hình máy, biểu đồ và các nút điều khiển.
 - [CNC Demo](http://127.0.0.1:1882/cnc-demo/): trang trình bày chỉ quan sát, dùng cùng dữ liệu của Monitor.
 - [Hướng dẫn Local, dừng sạch và rollback](docs/CNC_MQTT_LOCAL_DEMO.md#khởi-động-gọn-một-lệnh).
+- [Cấu hình cảnh báo Telegram](docs/CNC_TELEGRAM_SETUP.md): nhập Bot Token trên máy, ngoài source.
 
 Các địa chỉ trên chỉ hoạt động khi Node-RED Local đã chạy trên máy đang mở trình duyệt. Cổng 1882 dùng cho giao diện, 1883 cho MQTT loopback, 4000 cho Serial RFC2217. `C:\IoT-CNC` là vị trí của máy demo đã kiểm chứng.
 
