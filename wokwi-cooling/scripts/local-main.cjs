@@ -78,6 +78,20 @@ async function portFree(port) {
   try { await assertPortFree(port); return true; } catch { return false; }
 }
 
+function prepareLocalEditor(runtimeDir, firmware) {
+  const workspaceFile = path.join(runtimeDir, 'firmware.code-workspace');
+  fs.writeFileSync(workspaceFile, JSON.stringify({
+    // Wokwi finds the pinned Local configuration at the first folder root.
+    folders: [{name: 'Wokwi Local', path: firmware}, {name: 'IoT-CNC', path: root}],
+    settings: {
+      // Keep the native helper's title check and full wokwi.toml path check.
+      'window.title': '${activeEditorShort} - IoT-CNC Local - firmware - ${appName}'
+    }
+  }, null, 2) + '\n');
+  const files = [path.join(root, 'wokwi-cooling', 'firmware', 'sketch.ino'), path.join(firmware, 'wokwi.toml')];
+  return {workspaceFile, files};
+}
+
 // Điểm khởi động chung cho broker, Node-RED và bridge Wokwi.
 async function main(args = process.argv.slice(2)) {
   if (process.platform !== 'win32') throw Error('Local demo requires Windows.');
@@ -265,7 +279,7 @@ async function main(args = process.argv.slice(2)) {
     }
     // Chạy Node-RED Local với tài khoản cnc_server.
     red = service('start-node-red-local.cjs', 'node-red');
-    await wait(() => red.entry.ready, 90000, 'Node-RED Local');
+    await wait(() => red.entry.ready, 150000, 'Node-RED Local');
     // Mở Node-RED và CNC Monitor tại cổng cố định 1882.
     const urls = ['http://127.0.0.1:' + profile.nodeRed.port + '/', 'http://127.0.0.1:' + profile.nodeRed.port + '/dashboard/cnc'];
     if (!args.includes('--no-open')) {
@@ -288,10 +302,10 @@ async function main(args = process.argv.slice(2)) {
       const code = [process.env.CNC_VSCODE_EXE, 'C:/VisualStudio/Microsoft VS Code/Code.exe',
         path.join(process.env.LOCALAPPDATA, 'Programs/Microsoft VS Code/Code.exe'),
         path.join(process.env.ProgramFiles, 'Microsoft VS Code/Code.exe')].find(file => file && fs.existsSync(file));
-      // The native helper identifies the workspace by this file's full path in
-      // the editor accessibility tree. Open it explicitly alongside the folder.
-      // Mở đúng workspace và wokwi.toml để helper xác minh đường dẫn.
-      if (code) spawn(code, [report.verifiedBuild.workspace, path.join(report.verifiedBuild.workspace, 'wokwi.toml')], {windowsHide: false, detached: true, stdio: 'ignore'}).on('error', () => console.log('Mo thu cong workspace VS Code o tren.')).unref();
+      const {workspaceFile, files} = prepareLocalEditor(profile.paths.runtimeDir, report.verifiedBuild.workspace);
+      console.log('Mo workspace VS Code: ' + workspaceFile);
+      if (code) spawn(code, [workspaceFile, ...files], {windowsHide: false, detached: true, stdio: 'ignore'})
+        .on('error', () => console.log('Mo thu cong workspace VS Code o tren.')).unref();
       else console.log('Mo thu cong workspace VS Code o tren.');
     }
     // Chờ Start Wokwi và popup ds1 do người dùng mở.
@@ -361,4 +375,4 @@ if (require.main === module) {
     catch(error) { console.error(error.message); process.exitCode=1; }
   }
 }
-module.exports = {main, authorizeLocalStart};
+module.exports = {main, authorizeLocalStart, prepareLocalEditor};

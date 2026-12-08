@@ -20,10 +20,10 @@ function harness({statusCode=200,requestThrows=false}={}){
 test('Local branch is separate; HiveMQ flow and MQTT command wire stay intact',()=>{
  const old=buildWokwiFlow(),local=buildWokwiFlow({telegramAlerts:true});
  assert.equal(old.some(n=>n.id==='wokwi_telegram_alerts'),false);
- assert.equal(local.length,old.length+1);
+ assert.equal(local.length,old.length+2);
  const a=local.find(n=>n.id==='wokwi_n14_engine'),b=old.find(n=>n.id==='wokwi_n14_engine');
  assert.deepEqual(a.wires[1],b.wires[1]);assert.deepEqual(a.wires[2],b.wires[2]);
- assert.deepEqual(a.wires[0],b.wires[0].concat('wokwi_telegram_alerts'));
+ assert.deepEqual(a.wires[0],b.wires[0].concat('wokwi_telegram_alerts','wokwi_telegram_control'));
  assert.equal(local.find(n=>n.id==='wokwi_telegram_alerts').wires[0].length,0);
  assert.equal(JSON.stringify(local).includes('TELEGRAM_BOT_TOKEN='),false);
 });

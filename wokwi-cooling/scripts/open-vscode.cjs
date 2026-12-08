@@ -3,6 +3,7 @@ const {VscodeSession}=require('./vscode-session.cjs'),{attachDs18b20Bridge}=requ
 const {verifyBuild}=require('./read-vscode-serial.cjs'),{waitForMqtt}=require('./mqtt-ready.cjs'),{acquire,checkOtherSimulator}=require('./ownership.cjs');
 const defaults=require('../config.json'),root=path.resolve(__dirname,'..');
 const {loadMqttProfile,profileNameFromArgs}=require('./mqtt-profile.cjs'),{withMqttCredential}=require('./mqtt-credentials.cjs');
+// Tổng hợp trạng thái bridge, chỉ công bố Boot khi Serial/MQTT còn khớp và mới.
 function bridgeSnapshot({state,session,phase,lastMqtt,now=Date.now(),pid=process.pid}){
  const serial=session?.latest,fresh=session?.connected&&serial&&now-serial.received_at_ms>=0&&now-serial.received_at_ms<2000;
  const matched=!state||(state.boot===session?.boot&&lastMqtt?.boot_id===session?.boot);
@@ -13,12 +14,14 @@ async function main(){
  const buildFlags=args.filter(a=>a==='--build-id');
  if(buildFlags.length>1||(!local&&buildFlags.length))throw Error('Invalid build selection');
  const buildId=local&&buildFlags.length===1?args[args.indexOf('--build-id')+1]:undefined;
+ // Kiểm firmware ghim rồi lấy khóa phiên Wokwi.
  const verified=verifyBuild(local?{profile:'local',buildId}:undefined),release=acquire('wokwi-session');
  const cfg={...defaults,broker:profile.broker.windowsHost,brokerPort:profile.broker.port,topicRoot:profile.topicRoot,deviceId:profile.deviceId};
  const id=new Date().toISOString().replace(/[-:.]/g,''),directory=local?path.join(profile.paths.logsDir,'vscode-runner',id):path.join(root,'evidence/vscode-runner',id),runtime=profile.paths.runtimeDir;
  if(local&&(!fs.existsSync(profile.paths.logsDir)||!fs.existsSync(runtime))){release();throw Error('Prepare Local Node-RED storage first');}
  fs.mkdirSync(directory,{recursive:true});fs.mkdirSync(runtime,{recursive:true});
  for(const n of ['bridge-state.json','last-telemetry.json'])if(fs.existsSync(path.join(runtime,n)))fs.copyFileSync(path.join(runtime,n),path.join(directory,'before-'+n));
+ // Lưu log Serial, MQTT và bridge trong thư mục riêng của phiên.
  const append=(name,data)=>fs.appendFileSync(path.join(directory,name),typeof data==='string'?data:JSON.stringify(data)+'\n');
  let client,session,bridge,heartbeat,passwordCopy,pendingMqtt=null,closing=false,phase='starting',lastMqtt=null,boot=null;
  // Best-effort Local-only diagnostics: fixed metadata, no error text or secrets.
@@ -31,6 +34,7 @@ async function main(){
  };
  // Local MQTT can arrive before the matching RFC2217 frame. Keep its original
  // receive time and wait only for the unchanged Serial identity/freshness guard.
+ // Chỉ nhận mẫu MQTT còn mới và khớp Serial của phiên.
  const recordMqtt=(d,receivedAt)=>{
   if(closing||Date.now()-receivedAt>500||!session?.checkSession(d))return false;
   lastMqtt=d;fs.writeFileSync(path.join(runtime,'last-telemetry.json'),JSON.stringify({received_at:receivedAt,retain:false,payload:d}));return true;
@@ -41,6 +45,7 @@ async function main(){
   return false;
  };
  const result={started:new Date().toISOString(),profile:profile.name,verified_build:verified,commands_published:0,readbacks:0,bridge_faults:0};
+ // Công bố trạng thái bằng tệp tạm rồi đổi tên nguyên tử.
  const publishState=()=>{
   const state=bridgeSnapshot({state:bridge?.state,session,phase,lastMqtt});
   const file=path.join(runtime,'bridge-state.json'),temp=file+'.new',text=JSON.stringify(state);
@@ -48,17 +53,20 @@ async function main(){
    let renaming=false;
    try{fs.writeFileSync(temp,text);renaming=true;fs.renameSync(temp,file);return state;}
    catch(e){
+    // Chỉ thử lại lỗi rename EPERM Local đã xác định; lỗi khác vẫn dừng an toàn.
     if(!local||process.platform!=='win32'||!renaming||e.code!=='EPERM'||attempt>=3)throw e;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,5*(2**attempt));
    }
   }
  };
+ // Shutdown thu hồi quyền ghi, đóng kết nối và giải phóng khóa.
  const stop=async(reason='shutdown')=>{
   cleanupMark('stop.enter',reason);
   if(closing)return;closing=true;pendingMqtt=null;phase='stopped';clearInterval(heartbeat);
   cleanupMark('heartbeat.cleared');
   try{
    cleanupMark('bridge.dispose.begin');
+   // Ngừng bridge trước khi chờ thao tác ghi đang chạy kết thúc.
    bridge?.dispose();
    cleanupMark('bridge.dispose.done');
    if(session){
@@ -72,6 +80,7 @@ async function main(){
    finally{
     cleanupMark('mqtt.end.finally');
     cleanupMark('credentials.clear.begin');
+    // Xóa bản sao mật khẩu trong bộ nhớ khi dừng.
     passwordCopy?.fill(0);if(client?.options)client.options.password=undefined;
     cleanupMark('credentials.clear.done');
     try{
@@ -93,8 +102,10 @@ async function main(){
  const delay=ms=>new Promise(r=>setTimeout(r,ms));
  try{
   await checkOtherSimulator();if(closing)return;
+  // Lấy credential cnc_server private cho runner; không đổi tài khoản ESP32.
   await withMqttCredential(profile.name,'server',credential=>{
    if(credential)passwordCopy=Buffer.from(credential.password);
+   // Kết nối MQTT để theo dõi số đo; runner không phát lệnh điều khiển.
    client=mqtt.connect(`mqtt://${cfg.broker}:${cfg.brokerPort}`,{clientId:(local?'cnc-vscode-local-runner-':'cnc-vscode-runner-')+Date.now(),reconnectPeriod:1000,connectTimeout:12000,
     ...(credential?{username:credential.username,password:passwordCopy}:{})});
   });
@@ -103,6 +114,7 @@ async function main(){
   client.on('message',(topic,bytes,packet={})=>{
    let d;try{d=JSON.parse(bytes);}catch{return;}
    append('mqtt.jsonl',{at:new Date().toISOString(),topic,retain:!!packet.retain,payload:d});
+   // Chỉ nhận telemetry Wokwi mới, đúng device và phiên bản firmware.
    if(topic!==cfg.topicRoot+'/telemetry'||packet.retain||d.device_id!==cfg.deviceId||d.source!=='WOKWI'||d.firmware_revision!=='ds-loop-v1')return;
    if(preflight)conflict=true;
    if(local){const receivedAt=Date.now();pendingMqtt=recordMqtt(d,receivedAt)?null:{d,receivedAt};}
@@ -110,6 +122,7 @@ async function main(){
   });
   await waitForMqtt(client);await client.subscribeAsync(cfg.topicRoot+'/telemetry',{qos:1});await delay(3000);
   if(closing)return;if(conflict)throw Error('An ESP32 is already publishing this topic; start this runner before the intended VS Code simulation');preflight=false;
+  // Mở bộ đọc Serial và helper native cho đúng workspace.
   session=new VscodeSession({directory,profile:profile.name,buildId:local?buildId:undefined,onEvent:e=>{append('adapter.jsonl',e);if(e.type==='serial_boot')boot=e.boot;}});
   session.on('wire',data=>fs.appendFileSync(path.join(directory,'wire.bin'),data));session.on('line',line=>append('serial.log',line+'\n'));session.on('frame',f=>{
    append('serial-frames.jsonl',f);
@@ -120,15 +133,30 @@ async function main(){
   },500);
   const waiting={type:'vscode-waiting',pid:process.pid,directory};if(process.connected)process.send(waiting);
   console.log('VSCODE_WAITING: Start Wokwi in '+session.workspace+' and open ds1 popup.');
+  // Chờ số đo hợp lệ và popup ds1 được helper xác minh.
   while(!closing){
-   if(session.latest?.sensor_ok){const ui=await session.inspect();if(!ui.ok)throw Error(ui.error);if(ui.before!==undefined)break;}
+   if(session.latest?.sensor_ok){
+    const ui=await session.inspect();
+    if(closing)break;
+    if(!ui.ok){
+     // The UI accessibility tree may still be loading during startup.
+     // Retry inspection only. Native writes still require verified identity.
+     if(ui.error!=='Workspace path could not be verified in the editor accessibility tree')throw Error(ui.error);
+     phase='waiting for VS Code workspace accessibility';publishState();
+     await delay(500);
+     continue;
+    }
+    if(ui.before!==undefined)break;
+   }
    await delay(500);
   }
   if(closing)return;
+  // Ghép hai hook: kiểm cùng phiên và ghi ds1 có guard.
   bridge=await attachDs18b20Bridge(session,client,{...cfg,checkSession:checkBridgeSession,write:(s,t,g)=>s.write(t,g),onEvent:e=>{
    session.bridgeEvent(e);append('core-bridge.jsonl',e);
    if(e.type==='readback')result.readbacks++;if(e.type==='error')result.bridge_faults++;
   }});
+  // Báo bridge đang hoạt động và lưu vị trí log cho launcher.
   phase='running';publishState();fs.writeFileSync(local?path.join(runtime,'runner-latest.json'):path.join(root,'evidence/vscode-runner/latest.json'),JSON.stringify({directory,pid:process.pid,verified_build:verified},null,2)+'\n');
   if(process.connected)process.send({type:'vscode-ready',boot:session.boot,directory});console.log('VSCODE_READY: MQTT + Serial/helper bridge active; CNC Monitor uses the same Boot.');
  }catch(e){console.error(e.message);result.error=result.error||e.message;process.exitCode=closing?(process.exitCode||0):1;await stop('error');}

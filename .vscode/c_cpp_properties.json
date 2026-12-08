@@ -1,0 +1,13 @@
+{
+  "configurations": [
+    {
+      "name": "ESP32 DOIT DevKit V1",
+      "compilerPath": "${workspaceFolder}/wokwi-cooling/.tools/arduino-data/packages/esp32/tools/esp-x32/2302/bin/xtensa-esp32-elf-g++.exe",
+      "cppStandard": "gnu++23",
+      "compileCommands": [
+        "${workspaceFolder}/wokwi-cooling/.tools/intellisense/compile_commands.json"
+      ]
+    }
+  ],
+  "version": 4
+}

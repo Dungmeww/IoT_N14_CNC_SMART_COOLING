@@ -1,6 +1,18 @@
 # Thông báo Telegram cho CNC Smart Cooling Local
 
-Nhánh Telegram của Node-RED chỉ đọc dữ liệu đã xác minh từ CNC Monitor. Nhánh này không gửi lệnh MQTT và không ảnh hưởng việc điều khiển khi Telegram lỗi.
+Node-RED gửi cảnh báo từ dữ liệu đã xác minh và nhận lệnh điều khiển từ chat riêng đã cấu hình. Các lệnh dùng chung bộ xử lý MQTT, ACK và telemetry với Monitor.
+
+## Điều khiển từ Telegram
+
+- `/status` trả về nhiệt độ DS18B20, PWM, chế độ, tải nhiệt, trạng thái cầu nối và Boot hiện tại.
+- `/boost 10` hoặc `/boost` đặt quạt 100% trong 10 giây. `/boost 60` chọn 60 giây.
+- `/auto` hủy BOOST và đưa quạt về điều khiển tự động. Khi bảo vệ quá nhiệt/cảm biến còn hiệu lực, ESP32 tiếp tục áp dụng PWM bảo vệ.
+
+Chỉ chat riêng và người gửi trùng tài khoản đã cấu hình được điều khiển. Lệnh cũ quá 30 giây hoặc gửi trước phiên nhận hiện tại bị từ chối. Con trỏ cập nhật Telegram được lưu trong runtime private trước khi phát lệnh để tránh chạy lại sau khởi động. Khi ESP32 offline hoặc telemetry quá hạn, bot trả lời trạng thái và từ chối phát lệnh điều khiển.
+
+Tuổi lệnh được đối chiếu với thời gian trong phản hồi HTTPS của Telegram. Bản sửa ngày 09/12/2026 xử lý đồng hồ Windows lệch khiến lệnh mới bị báo cũ. Kiểm thử gồm đồng hồ máy tính nhanh/chậm một giờ và chậm 7 giây, đồng thời tiếp tục từ chối lệnh thực sự quá hạn.
+
+Bot phân biệt đã gửi, ACK và telemetry xác nhận thực thi cùng mã lệnh/Boot. Khi BOOST kết thúc, bot báo nhiệt độ đầu và cuối từ telemetry thực. Gửi `/auto` để chuyển về tự động trong lúc BOOST. Cần bật Wokwi và mở popup ds1 để mô hình nhiệt được cập nhật.
 
 ## Nhập Bot Token một lần trên máy
 

@@ -107,7 +107,7 @@ test('flow IDs isolated, graph valid, configured HiveMQ endpoint; no telemetry p
  const f=buildWokwiFlow();for(const n of f){assert.ok(n.id.startsWith('wokwi_'));for(const p of n.wires||[])for(const id of p)assert.ok(f.some(x=>x.id===id));}
  const b=f.find(n=>n.type==='mqtt-broker');assert.equal(b.broker,'broker.hivemq.com');assert.equal(b.port,'1883');
  assert.equal(f.filter(n=>n.type==='mqtt out').length,1);assert.equal(f.find(n=>n.type==='mqtt out').topic,'');
- const ui=f.find(n=>n.type==='ui-template').format;assert.ok(ui.includes('chip-temperature'));assert.ok(ui.includes('data-testid="temperature"'));assert.ok(ui.includes('data-testid="heat-up"'));assert.ok(ui.includes('data-testid="control-source-select"'));assert.ok(ui.includes('data-testid="cnc-load"'));assert.ok(ui.includes('WOKWI · SIMULATION MODE'));
+ const ui=f.find(n=>n.type==='ui-template').format;assert.ok(ui.includes('chip-temperature'));assert.ok(ui.includes('data-testid="temperature"'));assert.ok(ui.includes('data-testid="heat-up"'));assert.ok(ui.includes('data-testid="control-source-select"'));assert.ok(ui.includes('data-testid="load-name"'));assert.ok(ui.includes('data-testid="heat-watts"'));assert.ok(ui.includes('WOKWI · SIMULATION MODE'));
 });
 
 test('BOOST60 waits for matching execution telemetry independently of ACK',()=>{

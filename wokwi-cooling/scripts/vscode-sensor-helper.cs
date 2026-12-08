@@ -13,10 +13,12 @@ using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
+// Helper Windows xác minh đúng Wokwi rồi đọc/ghi thanh nhiệt ds1 qua UI Automation.
 class VscodeSensorHelper {
     static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
     static string Phase="initial";
     static bool WriteApplied=false;
+    // Lấy phần tử giao diện phù hợp trong phạm vi được chỉ định.
     static List<AutomationElement> Find(AutomationElement parent, Condition condition, TreeScope scope) {
         return parent.FindAll(scope, condition).Cast<AutomationElement>().ToList();
     }
@@ -61,6 +63,7 @@ class VscodeSensorHelper {
             return process.Equals("Code",StringComparison.OrdinalIgnoreCase);
         } catch(Exception error) {record["process_lookup_error"]=ErrorMetadata(error);return false;}
     }
+    // Ghi metadata chẩn đoán có giới hạn khi không nhận diện được cửa sổ.
     static void RecordDiscoveryFailure(Exception error,Dictionary<string,object> metadata,Func<List<AutomationElement>> snapshotEnumerate=null) {
         metadata["failed_at"]=DateTime.UtcNow.ToString("o");
         metadata["error"]=ErrorMetadata(error);
@@ -124,6 +127,7 @@ class VscodeSensorHelper {
     static extern uint GetWindowThreadProcessId(IntPtr window,out uint processId);
     [DllImport("kernel32.dll",EntryPoint="SetLastError")]
     static extern void SetNativeLastError(uint error);
+    // Liệt kê HWND rồi xác minh tiến trình Code của cửa sổ firmware.
     static List<AutomationElement> NativeFirmwareWindows() {
         var windows=new List<AutomationElement>();Exception failure=null;
         WindowCallback callback=(window,parameter)=>{
@@ -175,6 +179,7 @@ class VscodeSensorHelper {
     static AutomationElement Window(string workspace) {
         return DiscoverWindow(workspace,WindowCandidates,true,"Win32.EnumWindows(FirmwareTitle,Code).Where(ControlType.Window)");
     }
+    // Chỉ chấp nhận đúng một cửa sổ firmware và đường dẫn workspace đã kiểm.
     static AutomationElement DiscoverWindow(string workspace,Func<List<AutomationElement>> enumerate,bool recordFailure=true,string source="UIAutomation.RootElement.Children(ControlType.Window)") {
         var records=new List<object>();int processPass=0,titlePass=0,lookupErrors=0,omitted=0;
         var metadata=new Dictionary<string,object>{{"schema",1},{"started_at",DateTime.UtcNow.ToString("o")},
@@ -220,11 +225,16 @@ class VscodeSensorHelper {
                 return title;
             }).ToList();
             metadata["filters_complete"]=true;metadata["stage"]="unique_window";
+            string expected=Path.Combine(workspace,"wokwi.toml");metadata["expected_path"]=expected;
+            var expectedPath=new PropertyCondition(AutomationElement.NameProperty,expected,PropertyConditionFlags.IgnoreCase);
+            var localWindows=matches.Where(element=>
+                element.Current.Name.EndsWith(" - IoT-CNC Local - firmware - Visual Studio Code",StringComparison.Ordinal) &&
+                Find(element,expectedPath,TreeScope.Descendants).Count>0).ToList();
+            if(localWindows.Count>0)matches=localWindows;
             if(matches.Count!=1)throw new Exception("Expected exactly one firmware VS Code window; found "+matches.Count);
             var window=matches[0];
             metadata["stage"]="workspace";
-            string expected=Path.Combine(workspace,"wokwi.toml");metadata["expected_path"]=expected;
-            var paths=Find(window,new PropertyCondition(AutomationElement.NameProperty,expected,PropertyConditionFlags.IgnoreCase),TreeScope.Descendants);
+            var paths=Find(window,expectedPath,TreeScope.Descendants);
             metadata["workspace_path_matches"]=paths.Count;
             if(paths.Count==0)throw new Exception("Workspace path could not be verified in the editor accessibility tree");
             metadata["stage"]="visible";
@@ -292,6 +302,7 @@ class VscodeSensorHelper {
         if(error.Data.Contains("serial_guard_failure"))result["serial_guard_failure"]=error.Data["serial_guard_failure"];
         return result;
     }
+    // Sơ đồ phải có đúng một cảm biến DS18B20 mang id ds1.
     static void VerifyDiagram(string workspace) {
         var diagram=Json.Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(workspace,"diagram.json")));
         var parts=(System.Collections.IEnumerable)diagram["parts"];
@@ -299,6 +310,7 @@ class VscodeSensorHelper {
         foreach(Dictionary<string,object> part in parts)if((string)part["type"]=="wokwi-ds18b20")sensors.Add(part);
         if(sensors.Count!=1 || (string)sensors[0]["id"]!="ds1")throw new Exception("Expected exactly one DS18B20 with id ds1 in the verified diagram");
     }
+    // Mô phỏng nhúng phải hiển thị duy nhất và đang chạy.
     static AutomationElement Simulator(AutomationElement window) {
         var docs=Find(window,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),TreeScope.Descendants)
             .Where(e=>e.Current.Name=="Wokwi - World's most advanced ESP32 Simulator" && Visible(e)).ToList();
@@ -336,19 +348,24 @@ class VscodeSensorHelper {
         } catch(Exception metadataError) {data["metadata_error"]=metadataError.GetType().FullName;}
         error.Data["serial_guard_failure"]=data;return error;
     }
+    // Mỗi lần ghi cần Serial mới, cùng Boot và permit còn hiệu lực.
     static void VerifySerialGuard(string file,string expectedBoot,string expectedPermit,string site) {
         string text;
+        // Cho phép đổi tên nguyên tử guard trong lúc helper đang đọc.
         using(var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
         using(var reader=new StreamReader(stream))text=reader.ReadToEnd();
         var g=Json.Deserialize<Dictionary<string,object>>(text);
         long now=(DateTime.UtcNow.Ticks-621355968000000000L)/10000;
         long received=Convert.ToInt64(g["received_at_ms"]);
+        // Từ chối ghi nếu mất Serial, sai Boot/seq hoặc dữ liệu quá 2 giây.
         if(!(bool)g["connected"] || (string)g["boot"]!=expectedBoot || Convert.ToInt64(g["seq"])<1 || now<received || now-received>2000)
             throw SerialGuardRejection("Fresh matching Serial guard is unavailable; no further UI writes",g,expectedBoot,expectedPermit,now,received,site,"serial");
+        // Từ chối nếu permit mất, sai mã hoặc bị thu hồi.
         if(expectedPermit!=null && (!g.ContainsKey("permit_id") || (string)g["permit_id"]!=expectedPermit || !g.ContainsKey("allowed") || !(bool)g["allowed"]))
             throw SerialGuardRejection("Bridge write permit cancelled; no further UI writes",g,expectedBoot,expectedPermit,now,received,site,"permit");
     }
     [MTAThread]
+    // Ba thao tác: discovery-compare, inspect chỉ đọc và set có guard.
     static int Main(string[] args) {
         try {
             if(args.Length<2 || (args[0]!="inspect" && args[0]!="set" && args[0]!="discovery-compare"))throw new Exception("Usage: helper inspect|set|discovery-compare <workspace> [target]");
@@ -383,9 +400,11 @@ class VscodeSensorHelper {
                     Simulator(window);
                     VerifySerialGuard(args[3],args[4],permit,"before_set_value");
                     WriteApplied=true;result["applied_at_ms"]=(DateTime.UtcNow.Ticks-621355968000000000L)/10000;
+                    // Đổi nhiệt độ tại thanh ds1 đã được xác minh; không ghi trực tiếp telemetry.
                     range.SetValue(target);
                     // Chromium acknowledges the accessibility action asynchronously.
                     // Observe the public range until confirmed, with a bounded wait.
+                    // Chờ UI xác nhận nhiệt mới tối đa một giây, vẫn kiểm guard trong lúc chờ.
                     var acknowledgement=Stopwatch.StartNew();
                     while(Math.Abs(range.Current.Value-target)>0.11 && acknowledgement.ElapsedMilliseconds<1000) {
                         VerifySerialGuard(args[3],args[4],permit,"await_set_value_ack");Thread.Sleep(50);

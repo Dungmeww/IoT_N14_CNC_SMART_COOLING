@@ -49,6 +49,7 @@ if (sensorFresh) {
 
 // ACK phải khớp lệnh, Boot và UUID đã được engine xác minh; bỏ click chờ ACK.
 for (const c of Array.isArray(v.commands) ? v.commands : []) {
+  if(c.source==='telegram')continue;
   if (!['BOOST','BOOST60'].includes(c.action) || c.status !== 'ACCEPTED' ||
       !c.ack || c.ack.accepted !== true || c.ack.duplicate !== false ||
       c.ack.boot_id !== c.boot || c.boot !== v.boot_id ||

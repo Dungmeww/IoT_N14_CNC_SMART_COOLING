@@ -28,6 +28,7 @@ function profileName(name) {
   return name;
 }
 
+// Đọc lựa chọn profile; từ chối chọn trùng hoặc tên không hợp lệ.
 function profileNameFromArgs(args = []) {
   if (!Array.isArray(args) || args.some(arg => typeof arg !== 'string')) {
     throw Error('Invalid profile arguments');
@@ -58,6 +59,7 @@ function inside(parent, child) {
     !relative.startsWith('..\\'));
 }
 
+// Đặt dữ liệu Local trong hồ sơ Windows, ngoài thư mục source.
 function privateBase(options) {
   const value = options.localAppData === undefined ? process.env.LOCALAPPDATA : options.localAppData;
   // Drive-absolute local paths only; no UNC, ADS, traversal, or ambiguous Win32
@@ -72,6 +74,7 @@ function privateBase(options) {
   return base;
 }
 
+// Nạp cấu hình broker/topic/đường dẫn; không nạp mật khẩu tại đây.
 function loadMqttProfile(name = 'hivemq', options = {}) {
   profileName(name);
   optionsValue(options);
@@ -121,6 +124,7 @@ function loadMqttProfile(name = 'hivemq', options = {}) {
       lockDir: path.join(root, 'runtime')}});
 }
 
+// Tính đường dẫn staging/build riêng từ build ID đã kiểm tra.
 function resolveLocalFirmwarePaths(buildId, options = {}) {
   if (typeof buildId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(buildId)) {
     throw Error('Invalid Local build ID');

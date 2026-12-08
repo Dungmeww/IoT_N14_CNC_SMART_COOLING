@@ -2,6 +2,22 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),{EventEmi
 const {SensorBridgeGate,attachDs18b20Bridge,localSession,setTemperature}=require('../scripts/ds18b20-boost.cjs');
 const cfg=require('../config.json');
 const frame=(seq,extra={})=>({schema:1,device_id:cfg.deviceId,boot_id:'boot-a',seq,uptime_ms:seq*1000,source:'WOKWI',firmware_revision:'ds-loop-v1',control_source:'SENSOR',temperature_source:'DS18B20_WOKWI',sensor_drive:'MODEL',pwm_raw:77,pwm:30.2,chip_temperature:45,chip_temperature_source:'THERMAL_MODEL',heat_watts:50,ambient_temperature:25,sensor_ok:true,ds18b20_ok:true,temperature:45,filtered:45,ds18b20_temperature:45,state:'AUTO',mode:'AUTO',...extra});
+test('a pause during a native write waits for two fresh frames and resumes without a latched fault',async()=>{
+ const client=new EventEmitter();client.connected=true;client.subscribeAsync=async()=>[{qos:1}];
+ let attempts=0;
+ const bridge=await attachDs18b20Bridge({},client,{...cfg,onEvent:()=>{},checkSession:async()=>true,write:async()=>{
+  attempts++;if(attempts===1)throw Error('The matched simulator is not running');return {after:45};
+ }});
+ const send=seq=>client.emit('message',cfg.topicRoot+'/telemetry',Buffer.from(JSON.stringify(frame(seq))),{});
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ try{
+  send(1);send(2);await flush();assert.equal(attempts,1);assert.equal(bridge.state.fault,false);
+  assert.match(bridge.state.reason,/paused or stopped/);
+  send(3);await flush();assert.equal(attempts,1);
+  send(4);await flush();assert.equal(attempts,2);assert.equal(bridge.state.fault,false);
+  send(5);await flush();assert.equal(bridge.state.fault,false);
+ }finally{bridge.dispose();}
+});
 test('gate needs two increasing frames; ignores duplicate/retained/wrong-device without refreshing age',()=>{
  let now=1000;const g=new SensorBridgeGate(cfg.deviceId,()=>now);g.connection(true);
  assert.equal(g.accept(frame(1)),null);assert.ok(g.accept(frame(2)));const at=g.received;

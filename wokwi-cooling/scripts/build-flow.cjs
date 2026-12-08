@@ -49,9 +49,15 @@ const view = {bridge_status:bridgeStatus,source:'WOKWI',chart:s.chart,control_so
  if(cfg.telegramAlerts===true){
   const engine=flow.find(n=>n.id==='wokwi_n14_engine');
   engine.wires[0].push('wokwi_telegram_alerts');
+  engine.wires[0].push('wokwi_telegram_control');
+  flow.find(n=>n.id==='wokwi_n14_tick').wires[0].push('wokwi_telegram_control');
   flow.push({id:'wokwi_telegram_alerts',type:'function',z:engine.z,name:'Telegram · cảnh báo độc lập',
    func:fs.readFileSync(path.join(root,'node-red/telegram-alerts.js'),'utf8'),outputs:1,timeout:0,noerr:0,
    initialize:'',finalize:'',libs:[{var:'telegramHttps',module:'https'}],x:930,y:510,wires:[[]]});
+  flow.push({id:'wokwi_telegram_control',type:'function',z:engine.z,name:'Telegram · điều khiển làm mát',
+   func:'const CURSOR_FILE='+JSON.stringify(path.join(runtimeDir,'telegram-command-cursor.json'))+';\n'+fs.readFileSync(path.join(root,'node-red/telegram-control.js'),'utf8'),
+   outputs:1,timeout:0,noerr:0,initialize:"context.set('telegramControl',null);",finalize:"const s=context.get('telegramControl');if(s)s.closed=true;",
+   libs:[{var:'telegramHttps',module:'https'},{var:'telegramFs',module:'fs'}],x:960,y:580,wires:[[engine.id]]});
  }
  return flow;
 }

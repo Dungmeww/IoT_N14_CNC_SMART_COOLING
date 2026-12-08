@@ -3,6 +3,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
+# Kiểm đúng đường dẫn và từ chối liên kết chuyển hướng.
 function Assert-SecretPath([string]$Path, [string]$ExpectedPath) {
     try {
         if (-not [string]::Equals($Path, $ExpectedPath, [StringComparison]::OrdinalIgnoreCase)) { throw 'path' }
@@ -20,6 +21,7 @@ function Assert-SecretPath([string]$Path, [string]$ExpectedPath) {
     } catch { throw 'PATH_REJECTED' }
 }
 
+# Kho credential chỉ cho tài khoản Windows hiện tại và SYSTEM đọc.
 function Assert-PrivateAcl($Security, [string]$UserSid) {
     try {
         if ($Security.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $UserSid -or
@@ -38,6 +40,7 @@ function Assert-PrivateAcl($Security, [string]$UserSid) {
     } catch { throw 'ACL_REJECTED' }
 }
 
+# Kiểm thư mục cha không cho người ngoài sửa kho credential.
 function Assert-StorageParentAcl($Security, [string]$UserSid) {
     # Ordinary Windows profile ancestors may grant read access to other SIDs.
     # Reject mutation grants outside current user/SYSTEM/Administrators.
@@ -54,6 +57,7 @@ function Assert-StorageParentAcl($Security, [string]$UserSid) {
     } catch { throw 'ACL_REJECTED' }
 }
 
+# Chỉ đọc credential sau khi đường dẫn và quyền truy cập đều đạt.
 function Read-CheckedDpapi([string]$Path, [string]$ExpectedPath, [string]$LocalAppData) {
     $stream = $null; $blob = $null; $plain = $null
     $stage = 'PATH_REJECTED'
@@ -87,6 +91,7 @@ function Read-CheckedDpapi([string]$Path, [string]$ExpectedPath, [string]$LocalA
         }
         $stage = 'DPAPI_REJECTED'
         Add-Type -AssemblyName System.Security
+        # Giải mã bằng DPAPI gắn với người dùng Windows hiện tại.
         $plain = [Security.Cryptography.ProtectedData]::Unprotect($blob, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
         $stage = 'FORMAT_REJECTED'
         # Existing accounts use base64(32 random bytes), UTF-8 ASCII, no newline.
@@ -100,16 +105,19 @@ function Read-CheckedDpapi([string]$Path, [string]$ExpectedPath, [string]$LocalA
         # Only the private stdout pipe receives plaintext. Never run directly
         # with stdout inherited by a terminal (entry point enforces redirect).
         $output = [Console]::OpenStandardOutput()
+        # Chỉ chuyển mật khẩu qua pipe private cho tiến trình gọi.
         $output.Write($plain, 0, $plain.Length)
         $output.Flush()
     } catch { throw $stage }
     finally {
+        # Xóa vùng nhớ chứa mật khẩu khi hoàn thành hoặc gặp lỗi.
         if ($plain) { [Array]::Clear($plain, 0, $plain.Length) }
         if ($blob) { [Array]::Clear($blob, 0, $blob.Length) }
         if ($stream) { $stream.Dispose() }
     }
 }
 
+# Chỉ chấp nhận yêu cầu pipe đúng schema và role esp32/server.
 function Invoke-MqttDpapiPipe {
     try {
         if (-not [Console]::IsInputRedirected -or -not [Console]::IsOutputRedirected) { throw 'INPUT_REJECTED' }

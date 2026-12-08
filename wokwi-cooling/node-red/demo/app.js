@@ -12,6 +12,7 @@
     if (label !== undefined) el.textContent = label;
     return el;
   }
+  // Vẽ biểu đồ từ các mẫu đã nhận, giữ khoảng trống khi thiếu số đo.
   function plot(id, points, key, color, live) {
     const svg = $(id); svg.replaceChildren();
     const values = points.map(p => p[key]).filter(x => typeof x === 'number' && Number.isFinite(x));
@@ -40,6 +41,7 @@
     svg.append(svgNode('text', {x: 606, y: 184, 'text-anchor': 'end'}, time(points.at(-1).at)));
     svg.setAttribute('data-live', String(live));
   }
+  // Cập nhật chữ, trạng thái và quạt minh họa theo view hiện hành.
   function render() {
     const d = CncDemo.derive(view, Date.now(), receivedAt, transport), v = d.v;
     document.body.classList.toggle('stale', !d.live);
@@ -54,6 +56,7 @@
     text('controller', d.live ? v.state : 'CHỜ WOKWI'); $('controller').className = 'tag ' + (d.live ? String(v.state).toLowerCase() : '');
     text('temperature', format(d.temperature)); text('sensor-status', d.live ? (d.sensor ? 'DS18B20 hợp lệ · ESP32 đọc trực tiếp' : 'SENSOR_FAULT · không dùng số đo lỗi') : 'Ẩn số đo hiện tại khi chưa có dữ liệu mới');
     $('temperature-bar').style.width = d.sensor ? Math.min(100, Math.max(0, d.temperature / 80 * 100)) + '%' : '0%';
+    // Đổi PWM 0–255 thành phần trăm để trình bày.
     const percent = d.pwm === null ? null : d.pwm / 255 * 100;
     text('pwm-percent', percent === null ? '— %' : percent.toFixed(1).replace('.', ',') + ' %');
     text('pwm-raw', d.pwm ?? '—'); $('pwm-bar').style.width = (percent || 0) + '%';
@@ -85,6 +88,7 @@
     text('chart-status', d.chart.length ? d.chart.length + ' mẫu · ' + (d.live ? 'cùng Boot hiện tại' : 'lịch sử, chưa có dữ liệu mới') + ' · nền cam: BOOST' : 'Chưa có mẫu');
     plot('temperature-chart', d.chart, 'ds18b20', '#5ce0cf', d.live); plot('pwm-chart', d.chart, 'pwm', '#ffb26a', d.live);
   }
+  // Đọc view Monitor qua HTTP; không kết nối MQTT hay gửi lệnh.
   async function poll() {
     if (stopped) return;
     controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 2500);
@@ -99,6 +103,7 @@
   }
   // Freshness still expires if the request hangs or the Monitor view stops moving.
   clock = setInterval(render, 1000);
+  // Dừng timer và yêu cầu đang chờ khi rời trang.
   window.addEventListener('pagehide', () => { stopped = true; clearTimeout(pollTimer); clearInterval(clock); controller?.abort(); });
   render(); poll();
 })();

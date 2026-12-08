@@ -79,7 +79,8 @@ function observationFlow(flow){
     {cwd:runtime,env,windowsHide:true,shell:false,stdio:['ignore','pipe','pipe','ipc']});
   report.nodeRedPid=child.pid;child.stdout.pipe(log,{end:false});child.stderr.pipe(log,{end:false});
   child.on('error',()=>finish(1));child.on('close',code=>finish(code??1));
-  let loaded;for(let i=0;i<120&&!closing;i++){
+  const adminReadyDeadline=Date.now()+120000;
+  let loaded;while(!closing&&Date.now()<adminReadyDeadline){
     if(child.exitCode!==null)throw Error('Local runtime exited');
     try{loaded=await api('GET');break;}catch{await new Promise(r=>setTimeout(r,500));}
   }

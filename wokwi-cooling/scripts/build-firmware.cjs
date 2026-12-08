@@ -3,15 +3,20 @@ const root=path.resolve(__dirname,'..');
 const cfg=require('../config.json');
 const {instrumentSerial}=require('./serial-instrumentation.cjs');
 const {resolveFirmwareOutput,prepareFirmwareDirectory}=require('./firmware-output.cjs');
+// Sinh mã cho profile đã chọn; chỉ chạy khi được yêu cầu tạo firmware.
 function buildFirmware(options={}){
+ // Kiểm tra thư mục đầu ra trước khi sinh hoặc ghi tệp.
  const selected=resolveFirmwareOutput(options); // Validate before any generation or writes.
+ // Đọc bản nguồn gốc có bộ điều khiển CNC.
  let s=fs.readFileSync(path.join(root,'reference/sketch.ino'),'utf8');
+ // Chỉ chèn mã khi tìm đúng vị trí dự kiến, tránh sửa nhầm nguồn.
  const replace=(from,to)=>{if(!s.includes(from))throw Error('Original firmware changed; cannot patch safely: '+from);s=s.replace(from,to);};
  if(!cfg.topicRoot||/[+#\s]/.test(cfg.topicRoot)||!cfg.deviceId||!Number.isInteger(cfg.brokerPort)||cfg.brokerPort<1||cfg.brokerPort>65535)throw Error('Invalid Wokwi MQTT configuration');
  s=s.replace(/const char\* ROOT = "[^"]+";/,`const char* ROOT = ${JSON.stringify(cfg.topicRoot)};`)
     .replace(/const char\* DEVICE = "[^"]+";/,`const char* DEVICE = ${JSON.stringify(cfg.deviceId)};`)
     .replace(/const char\* BROKER = "[^"]+";/,`const char* BROKER = ${JSON.stringify(cfg.broker)};`);
  replace('mqtt.setServer(BROKER,1883)',`mqtt.setServer(BROKER,${cfg.brokerPort})`);
+ // Đưa mô hình nhiệt dùng chung vào sketch được sinh.
  let model=fs.readFileSync(path.join(root,'firmware/thermal-model.h'),'utf8').replace('#pragma once','');
  const params={chipTemperature:'initialC',ambientTemperature:'ambientC',heatWatts:'heatWatts',capacityJPerC:'capacityJPerC',passiveWPerC:'passiveWPerC',fanWPerC:'fanWPerC'};
  for(const [field,key] of Object.entries(params)){
@@ -24,6 +29,7 @@ function buildFirmware(options={}){
  replace('int kind, seconds;','int kind, seconds; float watts; char value[24];');
  replace('char payload[768]','char payload[1280]');
  replace('tBoost[96], tMode[96], tAck[96]','tBoost[96], tMode[96], tAck[96], tHeat[96], tSimulation[96]');
+ // Bổ sung lệnh đặt nguồn nhiệt, chọn MODEL/MANUAL và mức tải.
  replace('else return;\n  if(xQueueSend',`else if(strcmp(topic,tHeat)==0 && doc["heat_watts"].is<float>()) {
     cmd.kind=3;cmd.watts=doc["heat_watts"].as<float>();
     if(!isfinite(cmd.watts)||cmd.watts<0||cmd.watts>500) return;
@@ -43,6 +49,7 @@ function buildFirmware(options={}){
  replace('snprintf(tHeat,sizeof(tHeat),"%s/cmd/heat",ROOT);','snprintf(tHeat,sizeof(tHeat),"%s/cmd/heat",ROOT);\n  snprintf(tSimulation,sizeof(tSimulation),"%s/cmd/simulation",ROOT);');
  replace('Serial.println("N14 WEEK6 V3.0 - local control separate from network");',`lastThermalStep=millis();
   Serial.println("N14 WOKWI SMART COOLING - DS18B20 input + separate CHIP THERMAL MODEL");`);
+ // Bổ sung cập nhật mô hình theo thời gian và PWM thực tế.
  replace('uint32_t now=millis();\n  if(!converting',`uint32_t now=millis();
   // Integrate from elapsed simulation time using the PWM actually applied.
   // BOOST changes duty only; it never subtracts a temperature constant.
@@ -50,6 +57,7 @@ function buildFirmware(options={}){
   if(!converting`);
  replace('float t=sensors.getTempCByIndex(0); cnc.sample(t,now); converting=false;',`float t=sensors.getTempCByIndex(0); dsTemperature=t; dsLastSample=now;
     cnc.sample(t,now); converting=false; sensorReadAttempted=true;`);
+ // Bổ sung thực thi lệnh; đổi nguồn vẫn giữ bảo vệ quá nhiệt và BOOST.
  replace('if(cmd.kind==1) cnc.setBoost(cmd.seconds,now); else cnc.setAuto();',`if(cmd.kind==1) cnc.setBoost(cmd.seconds,now);
     else if(cmd.kind==2) cnc.setAuto();
     else if(cmd.kind==3) chip.setHeat(cmd.watts);
@@ -76,6 +84,7 @@ function buildFirmware(options={}){
     d["chip_temperature"]=chip.chipTemperature; d["chip_temperature_source"]="THERMAL_MODEL";
     d["heat_watts"]=chip.heatWatts; d["ambient_temperature"]=chip.ambientTemperature;
     d["chip_overheat"]=chip.chipTemperature>=60;`);
+ // Bổ sung Boot/seq và số đo Serial để đối chiếu MQTT.
  s=instrumentSerial(s);
  s=s.replace('DS18B20 and CHIP THERMAL MODEL are independent','DS18B20 feedback; MODEL drives sensor via external UI bridge');
  // Reject commands explicitly addressed to a previous boot. Legacy payloads stay valid.
@@ -84,12 +93,14 @@ function buildFirmware(options={}){
  s=s.replace('uint32_t sequence=0,', 'char lastCommandId[65]="";\nuint32_t sequence=0,');
  s=s.replace('strlcpy(seen[seenIndex++%16],cmd.id,65);','strlcpy(seen[seenIndex++%16],cmd.id,65);\n      strlcpy(lastCommandId,cmd.id,sizeof(lastCommandId));');
  s=s.replace('d["schema"]=1;', 'd["last_command_id"]=lastCommandId; d["schema"]=1;');
+ // Nhánh Local chỉ đổi kết nối MQTT và tham chiếu header private.
  if(selected.profile==='local'){
   const profile=require('./mqtt-profile.cjs').loadMqttProfile('local');
   const localReplace=(name,from,to)=>{
    if(s.split(from).length!==2)throw Error('Local MQTT hook requires exactly one '+name+' anchor');
    s=s.replace(from,to);
   };
+  // Header đăng nhập nằm ngoài source dùng chung, không ghi mật khẩu tại đây.
   localReplace('header','#include <PubSubClient.h>',`#include <PubSubClient.h>
 // BEGIN LOCAL MQTT PRIVATE HEADER
 // This header is provisioned only in the protected external staging workspace.
@@ -103,13 +114,17 @@ function buildFirmware(options={}){
 static_assert(sizeof(CNC_MQTT_USERNAME) > 1, "Local MQTT username must not be empty");
 static_assert(sizeof(CNC_MQTT_PASSWORD) > 1, "Local MQTT password must not be empty");
 // END LOCAL MQTT PRIVATE HEADER`);
+  // Chọn địa chỉ broker mà ESP32 Wokwi truy cập được.
   localReplace('broker',`const char* BROKER = ${JSON.stringify(cfg.broker)};`,`const char* BROKER = ${JSON.stringify(profile.broker.esp32Host)};`);
   localReplace('port',`mqtt.setServer(BROKER,${cfg.brokerPort})`,`mqtt.setServer(BROKER,${profile.broker.port})`);
+  // Truyền username/password private vào CONNECT của PubSubClient.
   localReplace('CONNECT','mqtt.connect(clientId.c_str(),tStatus,1,true,offline)',
    'mqtt.connect(clientId.c_str(),CNC_MQTT_USERNAME,CNC_MQTT_PASSWORD,tStatus,1,true,offline)');
  }
  // Hook source only: never read credentials or provision the private header.
+ // Tạo đầu ra riêng; Local không ghi đè tệp đã tồn tại.
  const output=prepareFirmwareDirectory(options),exclusive=output.profile==='local';
+ // Ghi source được sinh; đây chưa phải bước biên dịch ELF/BIN.
  fs.writeFileSync(path.join(output.outputDir,'sketch.ino'),s,exclusive?{flag:'wx'}:undefined);
  const diagram=JSON.parse(fs.readFileSync(path.join(root,'reference/diagram.json'),'utf8'));
  diagram.serialMonitor={display:'always',collapse:false,convertEol:false,newline:'lf'};

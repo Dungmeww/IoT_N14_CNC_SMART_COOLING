@@ -1,0 +1,27 @@
+﻿BẢN GIẢI THÍCH MÃ — chỉ đọc để học và thuyết trình, không dùng chạy hệ thống.
+Nguồn đã lưu trên đĩa: C:\Users\dongv\AppData\Local\IoT-CNC\mosquitto\acl
+SHA256 nguồn: A48806ECE443203604B34C9247460220814755C63BFBE5922DB11D8A1AC31E76
+Mỗi dòng bên trái giữ nguyên nội dung gốc; cột bên phải giải thích bằng tiếng Việt.
+Các ghi chú chuẩn bị ban đầu trong mã gốc không thay thế kết quả kiểm thử hiện tại.
+
+  1 | # Exact business topics only. Unlisted access is not granted.                                    | Ghi chú: chỉ cấp các topic nghiệp vụ cụ thể; không cấp quyền cho toàn bộ cây topic.
+  2 | # User names refer to future password-file entries, not MQTT client IDs.                         | Ghi chú cũ: user ở đây là tên tài khoản MQTT, khác với client ID dùng nhận diện mỗi kết nối.
+  3 | # ESP32 status write includes retained online and the offline Last Will.                         | Quyền ghi status của ESP32 bao gồm online retained và offline do broker phát theo LWT.
+  4 | user cnc_esp32                                                                                   | Bắt đầu nhóm quyền dành cho tài khoản cnc_esp32 của ESP32 mô phỏng Wokwi.
+  5 | topic write n14/cnc/476196575269685249/telemetry                                                 | ESP32 được gửi telemetry: nhiệt độ cảm biến, PWM, trạng thái và thông tin của phiên.
+  6 | topic write n14/cnc/476196575269685249/status                                                    | ESP32 được gửi trạng thái kết nối online/offline; tài khoản cũng cần quyền này khi cấu hình Last Will.
+  7 | topic write n14/cnc/476196575269685249/ack                                                       | ESP32 được gửi ACK để xác nhận kết quả nhận/xử lý lệnh.
+  8 | topic read n14/cnc/476196575269685249/cmd/boost                                                  | ESP32 được nhận lệnh BOOST để yêu cầu quạt tối đa trong thời gian chỉ định.
+  9 | topic read n14/cnc/476196575269685249/cmd/mode                                                   | ESP32 được nhận lệnh chuyển chế độ điều khiển, ví dụ về AUTO.
+ 10 | topic read n14/cnc/476196575269685249/cmd/simulation                                             | ESP32 được nhận bản tin simulation cho nguồn cập nhật cảm biến hoặc tải CNC theo logic hiện có.
+ 11 | topic read n14/cnc/476196575269685249/cmd/heat                                                   | ESP32 được nhận lệnh thay đổi công suất sinh nhiệt.
+ 12 |                                                                                                  | Dòng trống để tách hai nhóm tài khoản, không phải một quyền truy cập.
+ 13 | user cnc_server                                                                                  | Bắt đầu nhóm quyền dành cho tài khoản cnc_server của Node-RED.
+ 14 | topic read n14/cnc/476196575269685249/telemetry                                                  | Node-RED được nhận telemetry để cập nhật CNC Monitor và xử lý trạng thái.
+ 15 | topic read n14/cnc/476196575269685249/status                                                     | Node-RED được nhận trạng thái online/offline của ESP32.
+ 16 | topic read n14/cnc/476196575269685249/ack                                                        | Node-RED được nhận ACK để đối chiếu lệnh đã gửi với phản hồi ESP32.
+ 17 | topic write n14/cnc/476196575269685249/cmd/boost                                                 | Node-RED được gửi lệnh BOOST từ CNC Monitor.
+ 18 | topic write n14/cnc/476196575269685249/cmd/mode                                                  | Node-RED được gửi lệnh chuyển chế độ điều khiển, ví dụ AUTO.
+ 19 | topic write n14/cnc/476196575269685249/cmd/simulation                                            | Node-RED được gửi lệnh simulation cho nguồn cập nhật cảm biến hoặc tải CNC.
+ 20 | topic read n14/cnc/476196575269685249/cmd/simulation                                             | Node-RED cũng được đọc cmd/simulation theo quyền thực tế đã nghiệm thu của hệ thống.
+ 21 | topic write n14/cnc/476196575269685249/cmd/heat                                                  | Node-RED được gửi lệnh thay đổi công suất sinh nhiệt.

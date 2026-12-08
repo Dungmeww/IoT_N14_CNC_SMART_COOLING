@@ -4,10 +4,12 @@ const {serialPanel}=require('./session-files.cjs');
 const {projectUrl}=require('../config.json');
 const isProject=page=>page.url().split(/[?#]/)[0]===projectUrl;
 const STALE_MS=5000;
+// Cổng an toàn: chỉ cho cập nhật ds1 khi phiên MODEL còn hợp lệ.
 class SensorBridgeGate {
  constructor(deviceId,now=Date.now){this.deviceId=deviceId;this.now=now;this.connected=false;this.generation=0;this.oldBoots=new Set();this.reset('waiting');}
  reset(reason){this.generation++;this.latest=null;this.confirmed=0;this.reason=reason;this.received=0;}
  connection(up){this.connected=up;this.reset(up?'waiting for fresh data':'MQTT disconnected');}
+ // Kiểm telemetry đúng thiết bị, Boot, seq, nguồn và giới hạn số đo.
  accept(d,{retain=false}={}){
   if(!this.connected||retain)return null;
   const n=(v,lo,hi)=>typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi;
@@ -32,6 +34,7 @@ class SensorBridgeGate {
   this.reason=d.sensor_drive==='MANUAL'?'manual sensor control':this.confirmed<2?'confirming fresh session':'model sensor control';
   return this.canWrite()?{...d,generation:this.generation}:null;
  }
+ // Cần hai mẫu mới, MODEL, MQTT kết nối và đúng thế hệ quyền ghi.
  canWrite(token=this.generation){return this.connected&&this.confirmed>=2&&this.latest?.sensor_drive==='MODEL'&&this.now()-this.received<STALE_MS&&token===this.generation;}
 }
 async function temperatureSlider(page){
@@ -75,12 +78,15 @@ async function setTemperature(page,target,guard){
  if(Math.abs(after-quantized)>step/2+1e-6)throw Error('Slider did not confirm the model target');
  return {before,after,target};
 }
+// Cầu nối chỉ đưa nhiệt mô hình từ ESP32 vào ds1; không tự tính nhiệt hay gửi telemetry.
 async function attachDs18b20Bridge(page,client,{topicRoot,deviceId,onEvent=console.log,now=Date.now,checkSession=localSession,write=setTemperature}={}){
  const gate=new SensorBridgeGate(deviceId,now);let busy=false,disposed=false,fault=false,faultReason='',sourceRequest=null,pendingReadback=null;const seenSources=new Set();
  gate.connection(client.connected===true);
  const note=(type,extra={})=>onEvent({at:new Date(now()).toISOString(),type,...extra});
+ // Tạm dừng và hủy readback/quyền ghi của thế hệ trước.
  const stop=reason=>{pendingReadback=null;gate.reset(reason);note('paused',{reason});};
  const fail=reason=>{fault=true;faultReason=reason;stop(reason);};
+ // Sau reconnect phải xác nhận lại bằng hai khung telemetry mới.
  const onConnect=()=>{pendingReadback=null;sourceRequest=null;gate.connection(true);note('waiting',{reason:'MQTT reconnected; need two fresh frames'});};
  const onClose=()=>{pendingReadback=null;sourceRequest=null;gate.connection(false);note('paused',{reason:gate.reason});};
  const handler=async(topic,bytes,packet={})=>{
@@ -89,6 +95,7 @@ async function attachDs18b20Bridge(page,client,{topicRoot,deviceId,onEvent=conso
   if(!d||typeof d!=='object'){if(topic===topicRoot+'/telemetry')stop('invalid telemetry object');return;}
   if(d.device_id!==deviceId)return;
   if(topic===topicRoot+'/status'&&d.online===false){sourceRequest=null;stop('device offline');return;}
+  // Nhận yêu cầu đổi nguồn để nhả quyền ngay khi chuyển MANUAL.
   if(topic===topicRoot+'/cmd/simulation'&&['MANUAL','SENSOR','MODEL','THERMAL_SIM'].includes(d.control_source)){
    if(typeof d.id!=='string'||!d.id.length||d.id.length>64)return;
    if(d.boot_id&&gate.session&&d.boot_id!==gate.session.boot_id)return;
@@ -101,6 +108,7 @@ async function attachDs18b20Bridge(page,client,{topicRoot,deviceId,onEvent=conso
   if(topic!==topicRoot+'/telemetry')return;
   const previous=gate.session;
   const frame=gate.accept(d,packet);
+  // Chờ firmware xác nhận đúng lệnh đổi nguồn, cùng Boot.
   if(sourceRequest){
    // Source execution and sensor validity are distinct. A firmware-confirmed
    // filter-reset fault can acknowledge the command, but can never enable writes
@@ -117,22 +125,35 @@ async function attachDs18b20Bridge(page,client,{topicRoot,deviceId,onEvent=conso
   // A sensor/filter fault, source change or new boot invalidates the old
   // transport operation. Its deadline must not fault a newly confirmed epoch.
   if(pendingReadback&&pendingReadback.generation!==gate.generation){note('readback_cancelled',{boot:pendingReadback.boot,seq:pendingReadback.seq,reason:'safety epoch changed'});pendingReadback=null;}
+  // Sau ghi ds1 phải có số đo DS18B20 mới xác nhận trong 4 giây.
   if(pendingReadback){
    if(d.boot_id!==pendingReadback.boot){pendingReadback=null;}
+   // Chấp nhận readback cùng Boot, seq tăng và sai số tối đa 0,3°C.
    else if(frame && d.seq>pendingReadback.seq && Math.abs(d.ds18b20_temperature-pendingReadback.temperature)<=0.3){note('readback',{boot:d.boot_id,seq:d.seq,temperature:d.ds18b20_temperature});pendingReadback=null;}
    else if(now()>=pendingReadback.deadline){fail('DS18B20 did not read back the slider value; MANUAL then MODEL required');return;}
    else {gate.reason='waiting DS18B20 readback';return;}
   }
+  // Không ghi khi dữ liệu chưa đạt, đang có thao tác hoặc bridge đã fault.
   if(!frame||busy||fault)return;
   busy=true;
   try{
    if(!await checkSession(page,frame)){stop('local Wokwi stopped or session mismatch');return;}
    const valid=()=>!disposed&&!fault&&!sourceRequest&&client.connected&&gate.canWrite(frame.generation);
+   // Kiểm đồng thời phiên native và quyền ghi của core trước/sau thao tác.
    const guard=async()=>valid()&&await checkSession(page,frame)&&valid();
    if(!await guard())return;
+   // Đưa nhiệt mô hình sang ds1, sau đó chờ ESP32 đọc lại thật.
    const changed=await write(page,frame.chip_temperature,guard);
    if(changed){pendingReadback={boot:frame.boot_id,seq:frame.seq,generation:frame.generation,temperature:changed.after,deadline:now()+4000};gate.reason='waiting DS18B20 readback';note('sensor',{boot:frame.boot_id,seq:frame.seq,...changed});}
-  }catch(e){fail('UI failure: '+e.message+'; switch MANUAL then MODEL to resume');note('error',{message:e.message});}
+  }catch(e){
+   // A pause can race the native write after the freshness checks have passed.
+   // Revoke that operation and require fresh frames before another attempt.
+   if(e.message==='The matched simulator is not running'){
+    stop('Wokwi paused or stopped; waiting for fresh running session');
+   }else{
+    fail('UI failure: '+e.message+'; switch MANUAL then MODEL to resume');note('error',{message:e.message});
+   }
+  }
   finally{busy=false;}
  };
  const message=(...args)=>handler(...args).catch(e=>fail(e.message));
@@ -140,6 +161,7 @@ async function attachDs18b20Bridge(page,client,{topicRoot,deviceId,onEvent=conso
  const watchdog=setInterval(()=>{if(gate.latest&&now()-gate.received>=STALE_MS)stop('stale telemetry');},250);
  try{const grants=await client.subscribeAsync(['telemetry','status','cmd/simulation'].map(t=>topicRoot+'/'+t),{qos:1});if(grants.some(g=>g.qos===128))throw Error('MQTT subscription rejected');}
  catch(e){dispose();throw e;}
+ // Dừng watchdog, bỏ listeners và thu hồi quyền ghi khi shutdown.
  function dispose(){disposed=true;stop('disposed');clearInterval(watchdog);client.off('message',message);client.off('connect',onConnect);client.off('close',onClose);client.off('offline',onClose);}
  return {dispose,get state(){return {mode:gate.latest?.sensor_drive||'UNKNOWN',reason:fault?faultReason:gate.reason,fault,busy,boot:gate.latest?.boot_id};}};
 }

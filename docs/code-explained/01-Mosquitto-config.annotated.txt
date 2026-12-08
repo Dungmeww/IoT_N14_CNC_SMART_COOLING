@@ -1,0 +1,16 @@
+﻿BẢN GIẢI THÍCH MÃ — chỉ đọc để học và thuyết trình, không dùng chạy hệ thống.
+Nguồn đã lưu trên đĩa: C:\Users\dongv\AppData\Local\IoT-CNC\mosquitto\mosquitto.local.conf
+SHA256 nguồn: 9525093BA6AE017049CC72D0B8540E160B3A9AD02AC1B3E76C1502B97D8210E2
+Mỗi dòng bên trái giữ nguyên nội dung gốc; cột bên phải giải thích bằng tiếng Việt.
+Các ghi chú chuẩn bị ban đầu trong mã gốc không thay thế kết quả kiểm thử hiện tại.
+
+  1 | # CNC Smart Cooling N14 - staged local broker configuration.                                     | Ghi chú đặt tên cấu hình broker Local cho đồ án Nhóm 14.
+  2 | # No broker has been started or credentials created for this configuration.                      | Ghi chú cũ lúc mới chuẩn bị. Hiện broker và tài khoản đã được tạo, kiểm thử; dòng này không phải trạng thái hoạt động.
+  3 | # The passwords file is intentionally absent; provision it before testing.                       | Ghi chú cũ trước khi cấp tài khoản. Password file hiện đã được chuẩn bị; không hiển thị nội dung file đó.
+  4 | # Loopback TCP only: trusted local demonstration, not transport encryption.                      | Broker dùng TCP trên máy Local. Đây không phải kết nối mã hóa TLS.
+  5 | listener 1883 127.0.0.1                                                                          | Mở cổng MQTT 1883 tại 127.0.0.1; chỉ nhận kết nối qua giao diện loopback trên máy.
+  6 | allow_anonymous false                                                                            | Không cho kết nối ẩn danh: client cần cung cấp thông tin đăng nhập hợp lệ.
+  7 | password_file C:/Users/dongv/AppData/Local/IoT-CNC/mosquitto/passwords                           | Chỉ đường tới file chứa tài khoản và mật khẩu đã băm để Mosquitto kiểm tra khi client kết nối.
+  8 | acl_file C:/Users/dongv/AppData/Local/IoT-CNC/mosquitto/acl                                      | Chỉ đường tới ACL: sau đăng nhập, broker dùng file này để quyết định client được gửi/nhận topic nào.
+  9 | persistence false                                                                                | Không ghi trạng thái broker xuống cơ sở dữ liệu qua lần khởi động lại; không có nghĩa là cấm retained trong phiên đang chạy.
+ 10 | log_dest stdout                                                                                  | Gửi log broker ra cửa sổ/đầu ra chuẩn; launcher hiện thu phần log này vào thư mục riêng của phiên.

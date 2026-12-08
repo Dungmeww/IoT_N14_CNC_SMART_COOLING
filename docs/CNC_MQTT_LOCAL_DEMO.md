@@ -12,6 +12,12 @@ Mở **CNC Smart Cooling** trên Desktop và nhập mật khẩu **cnc_server**;
 
 Sau khi đăng nhập và Node-RED sẵn sàng, trình duyệt mở ngay hai tab: **[Node-RED](http://127.0.0.1:1882/)** và **[CNC Monitor](http://127.0.0.1:1882/dashboard/cnc)**, không đợi Start Wokwi. Monitor chờ dữ liệu của phiên mới. Bạn vẫn cần **Start Simulator** và mở popup **ds1** theo bước 2 bên dưới; chờ **LOCAL_MAIN_READY** trước khi điều khiển. Wokwi tiếp tục dùng **cnc_esp32** riêng. Dừng theo bước 4 như trước. Nếu Mosquitto cũ còn chạy, dừng đúng cửa sổ đó trước khi dùng shortcut; launcher không chiếm hoặc tắt broker của phiên khác.
 
+VS Code mở sẵn `wokwi-cooling/firmware/sketch.ino` trong cây **IoT-CNC** đầy đủ. Mục **Wokwi Local** trong cùng cửa sổ chứa `wokwi.toml` của build đã ghim. Nếu lần đầu mở workspace mới và VS Code báo **Restricted Mode**, xác nhận tin cậy workspace của nhóm trong VS Code trước khi chạy Wokwi.
+
+**Bản Monitor được duyệt làm bản chính ngày 05/12/2026:** hiệu ứng nóng ở trục chính, luồng gió BOOST theo PWM thực và ba góc **Xem chip**, **Xem quạt**, **Xem máy**. Kéo chuột để xoay, dùng **+ / −** để thu phóng. Quạt có mặt hút hướng ra ngoài và mặt thổi hướng vào trục chính. Bản lưu và SHA-256 nằm trong hồ sơ `demo-tools/approved` trên máy demo.
+
+Bản chính được duyệt tiếp với ESP32 cố định trên dầm sau, cảm biến DS18B20 ở phía sau trục chính và động cơ Z bắt trên cụm trượt, nối xuống vít me. Bó dây có ống bọc đi qua xích cáp ngắn ngay sau đầu cắt rồi tách đến quạt và cảm biến. Chuyển động gia công và đường cắt là hoạt ảnh minh họa. Nhiệt độ/PWM theo telemetry Wokwi, đường tín hiệu lệnh theo mã lệnh cùng Boot, ACK và telemetry xác nhận thực thi.
+
 Cửa sổ/shortcut được chuẩn bị riêng ngoài repository tại `%LOCALAPPDATA%\IoT-CNC\demo-tools\mqtt-auth`. Không có mật khẩu trong shortcut, tham số hoặc log. Đây là bước xác thực trước khi mở bộ demo, không khóa việc chạy riêng VS Code/Node-RED trên Windows. Các lệnh trực tiếp không có `--login` vẫn giữ hành vi trước đây.
 
 Shortcut hiện trỏ **trực tiếp tới Node**, chạy `local-main.cjs --login`, không qua lệnh gọi native trong PowerShell. Trong phiên20261204T182130045Z/Boot2e99b9bc, người dùng bấm Ctrl+C một lần và giữ cửa sổ mở: launcher còn sống sau `runner.stopped`, chờ đóng tab Wokwi rồi dừng Node-RED/broker. Kết quả **STOPPED**, launcher native exit0 (giữ handle từ trước Ctrl+C), runner/Node-RED/broker exit0, không force-kill; cổng1882/1883/4000 và ba khóa tự giải phóng, guard bị thu hồi. Khi kiểm giao diện, Wokwi đã ở trạng thái Stop; assistant đóng riêng tab để cổng4000 đóng. Đây là PASS shutdown của shortcut hiện tại, giữ riêng với các phiên PowerShell bị ngắt trước đó.
@@ -42,6 +48,16 @@ Lệnh tương đương khi terminal ở `C:\IoT-CNC`: `npm.cmd run cooling:loca
 4. Để dừng, tại terminal launcher bấm **Ctrl+C một lần**. Chờ thông báo runner đã dừng, rồi **Stop simulation và đóng riêng tab Wokwi**. Launcher chờ cổng4000 đóng trước khi tự dừng Node-RED và broker. Chờ **LOCAL_MAIN_STOPPED** rồi mới đóng terminal. Nếu chạy qua npm và được hỏi `Terminate batch job (Y/N)`, trả lời `Y` sau khi cleanup kết thúc.
 
 Các tab trình duyệt có thể để mở; khi ngừng nhận dữ liệu, số đo hiện tại sẽ được ẩn. Không đóng popup ds1, Pause Wokwi hoặc kéo nhiệt độ khi nguồn là MODEL. Muốn chỉnh cảm biến bằng tay, chọn MANUAL và chờ xác nhận trước.
+
+### Khi bấm Tăng nguồn nhiệt mà ds1 đứng yên
+
+Bản sửa cầu nối ngày 05/12/2026 xử lý trường hợp Wokwi Pause đúng lúc đang ghi cảm biến. Cầu nối hủy thao tác đó, đợi hai mẫu mới rồi kiểm tra lại phiên đang chạy trước khi cập nhật ds1. Lỗi giao diện khác vẫn yêu cầu xác nhận MANUAL rồi MODEL. Kiểm phiên mới Boot `0e845e96` sau Pause/Resume đạt 33 readback, tăng tải 50 → 75 W làm ds1 tăng 45,5 → 48°C; BOOST đạt PWM255 và ds1 giảm còn 47,5°C, bridge không fault. Bằng chứng private nằm trong `wokwi-cooling/evidence/ds1-pause-recovery/result.json`.
+
+1. Xem thanh điều khiển Wokwi. Nếu nút **Resume** màu vàng đang hiện, bấm để mô phỏng tiếp tục chạy. Giữ tab Wokwi hiển thị và mở popup **DS18B20 ds1**.
+2. Trong Monitor, chọn **Tự động cập nhật** (`MODEL`). Sau khi mở demo từ đầu, chờ launcher in `LOCAL_MAIN_READY` rồi mới gửi lệnh. Trong `MANUAL`, giá trị ds1 do người dùng chỉnh trong Wokwi.
+3. Bấm **Tăng nguồn nhiệt** một lần. Công suất tăng **25 W** và bảng lệnh sẽ hiện **ĐƯỢC CHẤP NHẬN** rồi **Telemetry xác nhận**. Chờ vài mẫu để nhiệt độ thay đổi và ESP32 đọc lại ds1. Bấm **Đặt lại nguồn nhiệt** để trở về mức demo **50 W**.
+
+Kiểm tra ngày 05/12/2026 trên Boot `fc70a2d7`. Wokwi ở trạng thái Pause và cầu nối báo Serial cũ. Sau Resume, lệnh Monitor đổi tải **50 → 75 W**, DS18B20 tăng **45,5 → 48,8°C**, rồi lệnh đặt lại được xác nhận ở **50 W**. Lần kiểm tra dùng phiên Local đang mở sau khi đăng nhập, chưa tắt máy để tái hiện.
 
 Nếu cổng1882/1883/4000 đang có phiên khác, launcher từ chối chạy trùng và không tắt tiến trình đó. Dừng đúng phiên đang chạy trước; không xóa khóa để chạy vượt kiểm tra. Log và `session.json` của lệnh gộp nằm ngoài source tại `%LOCALAPPDATA%\IoT-CNC\profiles\local\logs\local-main\<session>`. Firmware/hash, credential, ACL và hai launcher con được dùng lại; một lần khởi động READY không thay thế nghiệm thu BOOST/MANUAL/reconnect.
 

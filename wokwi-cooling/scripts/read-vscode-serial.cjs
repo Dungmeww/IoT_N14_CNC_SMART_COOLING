@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),crypto=require('node:crypto');
 const root=path.resolve(__dirname,'..');
 const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+// Bỏ byte điều khiển Telnet, giữ dữ liệu UART nhận được.
 class TelnetReceiver {
  constructor(){this.state='data';}
  decode(chunk){
@@ -19,11 +20,13 @@ class TelnetReceiver {
   return Buffer.from(bytes);
  }
 }
+// Tách dòng DATA thành nhiệt độ, PWM, trạng thái, Boot và seq.
 function parseData(line){
  const m=line.match(/^\[DATA\] sensor=([-\d.]+|nan)C sensor_ok=(true|false) chip_model=([-\d.]+|nan)C pwm_raw=(\d+) pwm=([\d.]+)% state=(\w+) boost_ms=(\d+) seq=(\d+) uptime_ms=(\d+) boot=([\w-]+) heat_w=([\d.]+)$/);
  if(!m)return null;
  return {sensor:m[1]==='nan'?null:Number(m[1]),sensor_ok:m[2]==='true',chip_model:m[3]==='nan'?null:Number(m[3]),pwm_raw:Number(m[4]),pwm:Number(m[5]),state:m[6],boost_ms:Number(m[7]),seq:Number(m[8]),uptime_ms:Number(m[9]),boot:m[10],heat_w:Number(m[11])};
 }
+// Đối chiếu manifest, thư mục và hash build Local đã ghim.
 function verifyLocalBuild(buildId){
  try{
   const selected=require('./mqtt-profile.cjs').resolveLocalFirmwarePaths(buildId);
@@ -56,6 +59,7 @@ function verifyLocalBuild(buildId){
    config:{path:selected.wokwiConfig,sha256:hash(selected.wokwiConfig)},files};
  }catch{throw Error('Local build verification failed (details redacted)');}
 }
+// Kiểm đúng ELF/BIN và source ghim trước khi mở phiên Serial.
 function verifyBuild(selection){
  if(selection!==undefined){
   if(!selection||typeof selection!=='object'||Array.isArray(selection)||Object.keys(selection).some(k=>!['profile','buildId'].includes(k)))throw Error('Invalid build selection');
@@ -85,6 +89,7 @@ function verifyBuild(selection){
  }
  return {manifest:pointer.manifest,config:{path:configPath,sha256:hash(configPath)},files};
 }
+// Phép đo Serial độc lập; chỉ chạy khi gọi file trực tiếp.
 function probe(){
  const verified=verifyBuild();
  const id=new Date().toISOString().replace(/[-:.]/g,'');
@@ -120,6 +125,7 @@ function probe(){
  function connect(){
   if(done)return;report.connection_attempts++;
   const decoder=new TelnetReceiver();pending='';
+  // Kết nối cổng Serial Wokwi theo chiều chỉ nhận, không gửi lệnh UART.
   socket=net.createConnection({host:'127.0.0.1',port:4000});sockets.push(socket);
   socket.on('connect',()=>{report.connected_at=new Date().toISOString();console.log('RFC2217_CONNECTED receive-only');});
   socket.on('data',chunk=>{
