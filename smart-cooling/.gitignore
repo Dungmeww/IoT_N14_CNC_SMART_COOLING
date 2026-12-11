@@ -1,8 +1,0 @@
-.env
-node_modules/
-dist/
-logs/
-firmware/include/secrets.h
-firmware/.pio/
-test-results/
-runtime/

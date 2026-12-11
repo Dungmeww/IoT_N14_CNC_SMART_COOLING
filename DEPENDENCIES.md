@@ -41,7 +41,7 @@ Clone mới chỉ có source và descriptor không secret. Repository chưa có 
 
 Nếu cần build firmware mới, bộ công cụ đã ghim của dự án gồm Arduino CLI 1.3.1, ESP32 core 3.0.7, OneWire 2.3.8, DallasTemperature 4.0.4, PubSubClient 2.8 và ArduinoJson 7.3.1. Toolchain đã cài được giữ trên máy; không thuộc dependencies npm và không được đưa vào Git. Demo trên máy có build hợp lệ dùng nguyên artifact đã xác minh, không yêu cầu rebuild.
 
-Nhánh laptop `npm.cmd run demo` dùng mô phỏng Node.js và broker riêng, khác với Wokwi/Mosquitto Local. Các hướng dẫn lịch sử nói không cần Mosquitto chỉ áp dụng cho nhánh tương ứng, không áp dụng cho MQTT Local.
+Demo Node.js cũ trong `smart-cooling` đã được dọn. Bản chính hiện tại dùng Wokwi/Mosquitto Local; các mô tả không cần Mosquitto trong báo cáo cũ chỉ thuộc phiên lịch sử.
 
 Các bài kiểm thử trình duyệt dùng Chrome ở vị trí được script hỗ trợ, mặc định `C:\Program Files\Google\Chrome\Application\chrome.exe`. Không dùng profile đang đăng nhập của người dùng làm thư mục kiểm thử. Python không phải thành phần runtime MQTT Local.
 

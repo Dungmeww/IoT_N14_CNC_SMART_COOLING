@@ -24,7 +24,7 @@ npm.cmd run wokwi:build
 npm.cmd run wokwi
 ```
 
-Ở PowerShell khác: `npm.cmd run wokwi:open`. Dashboard ở `http://127.0.0.1:1882/dashboard/cnc`. Các runtime cũ vẫn riêng: `npm.cmd start` ở cổng 1880 và `npm.cmd run demo` ở cổng 1881.
+Ở PowerShell khác: `npm.cmd run wokwi:open`. Dashboard ở `http://127.0.0.1:1882/dashboard/cnc`. Các runtime cũ vẫn riêng: `npm.cmd start` ở cổng 1880 và demo laptop cũ (đã dọn) ở cổng 1881.
 
 ## Xác nhận bắt buộc trước khi tuyên bố demo live hoàn chỉnh
 

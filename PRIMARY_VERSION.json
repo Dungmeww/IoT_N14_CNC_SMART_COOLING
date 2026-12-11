@@ -1,9 +1,20 @@
 {
-  "created_at": "2026-11-27T12:00:24.509Z",
+  "created_at": "2026-12-10T17:07:10.947Z",
   "primary_runtime": "C:\\IoT-CNC",
-  "snapshot": "C:\\IoT-CNC\\BAN_CHINH",
-  "project_url": "https://wokwi.com/projects/479060655043772417",
-  "cloud_saved": false,
+  "profile": "local",
+  "snapshot": "C:\\Users\\dongv\\AppData\\Local\\IoT-CNC\\demo-tools\\approved\\CNC-SMART-COOLING-MAIN",
+  "manifest": "C:\\Users\\dongv\\AppData\\Local\\IoT-CNC\\demo-tools\\approved\\CNC-SMART-COOLING-MAIN\\current\\manifest.json",
   "revision": "ds-loop-v1",
-  "manifest": "C:\\IoT-CNC\\BAN_CHINH\\PRIMARY_MANIFEST.json"
+  "source_revision": "sua-cua-so-mosquitto-bi-an-20261211",
+  "build_id": "cooling-local-viet-20261210T170202246Z",
+  "launch": "Desktop CNC Smart Cooling shortcut -> local-main.cjs --login",
+  "updated_at": "2026-12-11T12:44:18.261Z",
+  "comments_scope": "Mã tự viết ngoài giao diện: launcher, MQTT, scripts, helpers và tests",
+  "mosquitto_log": {
+    "auto_open_after_login": true,
+    "script": "wokwi-cooling/scripts/mosquitto-log-window.cjs",
+    "close_log_keeps_demo_running": true,
+    "visible_window_fix": true,
+    "topmost": true
+  }
 }

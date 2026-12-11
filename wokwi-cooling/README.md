@@ -139,10 +139,9 @@ HiveMQ public không có xác thực, topic có thể được người khác bi
 | Cổng | Chức năng | Lệnh |
 |---|---|---|
 | 1880 | Node-RED tuần 5–6 cũ, nhiệt DS18B20 | `npm.cmd start` |
-| 1881 | Demo laptop Node.js độc lập | `npm.cmd run demo` |
 | 1882 | Smart Cooling + Wokwi + nhiệt chip mô hình | `npm.cmd run wokwi` |
 
-`runtime/` gốc, `exports/cnc-flow.json`, `src/engine.js`, `src/dashboard.vue`, mô phỏng Node.js và UI laptop giữ nguyên. Runtime mới ở `wokwi-cooling/runtime`, ID node có tiền tố `wokwi_`; cổng/flow cũ không bị ghi đè. Runtime mới được tạo lại khi khởi động; chỉnh nguồn tại `wokwi-cooling/node-red/` hoặc generator để giữ thay đổi. Log riêng: `wokwi-cooling/logs/history.jsonl`, chưa xoay log.
+Demo Node.js và UI laptop cũ đã được dọn. `src/engine.js`, `src/dashboard.vue` và `scripts/build.js` vẫn được bộ dựng flow hiện tại sử dụng. Runtime mới ở `wokwi-cooling/runtime`, ID node có tiền tố `wokwi_`; cổng/flow cũ không bị ghi đè. Runtime mới được tạo lại khi khởi động; chỉnh nguồn tại `wokwi-cooling/node-red/` hoặc generator để giữ thay đổi. Log riêng: `wokwi-cooling/logs/history.jsonl`, chưa xoay log.
 
 ## Build, kiểm thử và bằng chứng
 
@@ -162,8 +161,8 @@ Kiểm thử hồi quy:
 ```powershell
 npm.cmd test
 npm.cmd run test:integration
-npm.cmd run test:simulation
-npm.cmd run test:simulation:ui
+# Kiểm thử demo laptop cũ đã được dọn.
+# Kiểm thử UI của demo laptop cũ đã được dọn.
 ```
 
 Đọc [TEST-REPORT.md](TEST-REPORT.md) để xem kết quả thực tế. Không tuyên bố tuần 3 đã kiểm thử độc lập vì workspace không có source/test tuần 3 riêng.

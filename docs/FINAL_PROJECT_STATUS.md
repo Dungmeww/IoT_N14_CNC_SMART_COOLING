@@ -40,7 +40,7 @@ flowchart LR
 | Chức năng | Lệnh | Địa chỉ mặc định |
 |---|---|---|
 | Node-RED CNC tuần 5–6 ban đầu | `npm.cmd start` | `http://127.0.0.1:1880/dashboard/cnc` |
-| Demo laptop mô phỏng Node.js | `npm.cmd run demo` | `http://127.0.0.1:1881/dashboard/cnc` |
+| Demo laptop mô phỏng Node.js | demo laptop cũ (đã dọn) | `http://127.0.0.1:1881/dashboard/cnc` |
 | Tích hợp ESP32 Wokwi và thermal twin | `npm.cmd run wokwi` | `http://127.0.0.1:1882/dashboard/cnc` |
 
 Ba runtime/topic được tách riêng. Firmware giữ các lệnh BOOST/AUTO cũ; dashboard Wokwi mới thêm chọn `SENSOR`/`THERMAL_SIM`, tải máy và tải nhiệt tùy chỉnh. Chi tiết hợp đồng MQTT tại [MQTT_SPEC.md](MQTT_SPEC.md), mô hình tại [THERMAL_SIMULATION.md](THERMAL_SIMULATION.md).
