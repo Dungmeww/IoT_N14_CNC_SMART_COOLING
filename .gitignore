@@ -89,3 +89,11 @@ Local State
 
 # Local non-secret profiles, firmware source and lockfiles remain eligible.
 # Ignored paths are not deleted. Review the candidate list before staging.
+
+# Keep project notes, handouts and report images local.
+/*.md
+/wokwi-cooling/*.md
+/docs/**/*.md
+/docs/code-explained/*.txt
+/docs/assets/
+/HUONG_DAN_CAI_DEMO_CHO_NHOM.txt
